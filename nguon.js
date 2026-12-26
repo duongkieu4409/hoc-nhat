@@ -33,8 +33,8 @@ async function gemini(parts) {
 }
 
 /* ---------- Dịch nghĩa, nhớ lại trên máy ---------- */
-export const NGHIA = JSON.parse(localStorage.getItem('hn-nghia') || '{"t":{},"c":{}}');
-const luuNghia = () => { try { localStorage.setItem('hn-nghia', JSON.stringify(NGHIA)); } catch { NGHIA.t = {}; NGHIA.c = {}; localStorage.removeItem('hn-nghia'); } };
+export const NGHIA = JSON.parse(localStorage.getItem('hn-nghia') || '{"t":{},"c":{}}'); NGHIA.r ??= {};
+const luuNghia = () => { try { localStorage.setItem('hn-nghia', JSON.stringify(NGHIA)); } catch { NGHIA.t = {}; NGHIA.c = {}; NGHIA.r = {}; localStorage.removeItem('hn-nghia'); } };
 const dangDich = new Set();
 // tu: [{w, c}], cau: [chuỗi]. Gọi xong(lỗi?) sau mỗi lượt
 export async function dich(tu, cau, xong) {
@@ -44,12 +44,12 @@ export async function dich(tu, cau, xong) {
   let loi = ''; const lam = async () => {
     for (let g; (g = lo.shift());) {
       try {
-        const b = { tu: g[0].map((x) => ({ w: x.w, c: x.c })), cau: g[1] };
+        const b = { tu: g[0].map((x) => ({ w: x.w, c: x.c, ...(x.d && { d: 1 }) })), cau: g[1] };
         const d = khoaGem()
-          ? await gemini([{ text: `Người học là người Việt trình độ N2. "tu": viết nghĩa tiếng Việt ngắn, tự nhiên cho từng từ (1 đến 3 nghĩa, cách nhau dấu phẩy, nghĩa hợp với câu c đứng trước). "cau": dịch từng câu sang tiếng Việt tự nhiên, đủ ý. Trả JSON {"tu":[{"w":"","m":""}],"cau":[""]} đúng thứ tự, đủ số lượng.\n${JSON.stringify(b)}` }])
+          ? await gemini([{ text: `Người học là người Việt trình độ N2. "tu": viết nghĩa tiếng Việt ngắn, tự nhiên cho từng từ (1 đến 3 nghĩa, cách nhau dấu phẩy, nghĩa hợp với câu c đứng trước); từ có d thì thêm r là cách đọc hiragana đúng của cả từ. "cau": dịch từng câu sang tiếng Việt tự nhiên, đủ ý. Trả JSON {"tu":[{"w":"","m":"","r":""}],"cau":[""]} đúng thứ tự, đủ số lượng.\n${JSON.stringify(b)}` }])
           : await goi('/nghia', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) });
-        const n = new Map((d.tu || []).map((x) => [x.w, x.m]));
-        g[0].forEach((x) => { const m = n.get(x.w); if (m) NGHIA.t[x.w] = String(m); });
+        const n = new Map((d.tu || []).map((x) => [x.w, x]));
+        g[0].forEach((x) => { const y = n.get(x.w), r = hira(String(y?.r || '')).trim(); if (y?.m) NGHIA.t[x.w] = String(y.m); if (x.d && /^[ぁ-んー]+$/.test(r)) NGHIA.r[x.w] = r; });
         g[1].forEach((x, i) => { if (d.cau?.[i]) NGHIA.c[x] = String(d.cau[i]); });
         luuNghia();
       } catch (e) { loi = e.message; lo.length = 0; }

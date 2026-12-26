@@ -27,24 +27,24 @@ export function layJson(s) {
   return JSON.parse(s.slice(a, b + 1));
 }
 async function nghia(env, b) {
-  const tu = (Array.isArray(b.tu) ? b.tu : []).slice(0, 25).map((x) => ({ w: String(x.w || '').slice(0, 30), c: String(x.c || '').slice(0, 160) })).filter((x) => x.w);
+  const tu = (Array.isArray(b.tu) ? b.tu : []).slice(0, 25).map((x) => ({ w: String(x.w || '').slice(0, 30), c: String(x.c || '').slice(0, 160), d: !!x.d })).filter((x) => x.w);
   const cau = (Array.isArray(b.cau) ? b.cau : []).slice(0, 12).map((x) => String(x).slice(0, 300));
   if (!tu.length && !cau.length) return { tu: [], cau: [] };
   await dem(env, 'ai', AI_NGAY, 'Hôm nay đã dùng hết lượt AI, mai dùng tiếp');
   const hoi = `Người học là người Việt, trình độ N2. Làm 2 việc với dữ liệu dưới đây.
-1. "tu": với mỗi từ, viết nghĩa tiếng Việt ngắn gọn, tự nhiên (1 đến 3 nghĩa, cách nhau dấu phẩy), nghĩa hợp với câu chứa từ đứng trước. Không giải thích, không thêm tiếng Anh.
+1. "tu": với mỗi từ, viết nghĩa tiếng Việt ngắn gọn, tự nhiên (1 đến 3 nghĩa, cách nhau dấu phẩy), nghĩa hợp với câu chứa từ đứng trước. Không giải thích, không thêm tiếng Anh. Từ nào có "d":1 thì thêm "r": cách đọc hiragana đúng của cả từ đó.
 2. "cau": dịch mỗi câu sang tiếng Việt tự nhiên, đủ ý.
 Giữ đúng thứ tự và đủ số lượng: ${tu.length} từ, ${cau.length} câu.
-Chỉ trả JSON: {"tu":[{"w":"từ gốc","m":"nghĩa"}],"cau":["bản dịch"]}
+Chỉ trả JSON: {"tu":[{"w":"từ gốc","m":"nghĩa","r":"chỉ khi có d"}],"cau":["bản dịch"]}
 
-${JSON.stringify({ tu: tu.map((x) => (x.c ? { w: x.w, cau: x.c } : { w: x.w })), cau })}`;
+${JSON.stringify({ tu: tu.map((x) => ({ w: x.w, ...(x.c && { cau: x.c }), ...(x.d && { d: 1 }) })), cau })}`;
   let loi = '';
   for (const m of DICH) {
     try {
       const r = await env.AI.run(m, { messages: [{ role: 'user', content: hoi }], max_tokens: 3000, temperature: 0.1 });
       const d = layJson(r.response ?? r.choices?.[0]?.message?.content);
-      const n = new Map((d.tu || []).map((x) => [x.w, String(x.m || '')]));
-      return { tu: tu.map((x, i) => ({ w: x.w, m: (n.get(x.w) || '').slice(0, 120) })), cau: cau.map((_, i) => String(d.cau?.[i] || '').slice(0, 600)) };
+      const n = new Map((d.tu || []).map((x) => [x.w, x]));
+      return { tu: tu.map((x, i) => ({ w: x.w, m: String(n.get(x.w)?.m || '').slice(0, 120), ...(x.d && { r: String(n.get(x.w)?.r || '').slice(0, 40) }) })), cau: cau.map((_, i) => String(d.cau?.[i] || '').slice(0, 600)) };
     } catch (e) { loi = e.message; }
   }
   console.log('nghia', loi);

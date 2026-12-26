@@ -39,7 +39,7 @@ const khoaTu = (w, r) => (DUP.has(w) ? w + '|' + r : w);
 const hanViet = (w) => { const k = w.match(/[一-龯]/g) || []; const v = k.map((c) => HAN[c]); return k.length && v.every(Boolean) ? v.join(' ') : ''; };
 const amCua = (w, r) => N.AM.w.get(w)?.find((x) => !r || hira(x[1]) === hira(r));
 // Từ ngoài N2, N1: ghép từ từ điển cách đọc và nghĩa AI đã dịch
-const tuNgoai = (w, r, a) => ({ k: khoaTu(w, r), w, r, a: a ?? amCua(w, r)?.[2] ?? null, hv: hanViet(w), get m() { return N.NGHIA.t[w] || ''; }, cap: '', c: '', cv: '' });
+const tuNgoai = (w, r, a) => ({ k: khoaTu(w, r), w, moi: !N.AM.w.has(w) && /[一-龯]/.test(w), get r() { return N.NGHIA.r[w] || (/[一-龯]/.test(r) ? '' : r); }, a: a ?? amCua(w, r)?.[2] ?? null, hv: hanViet(w), get m() { return N.NGHIA.t[w] || ''; }, cap: '', c: '', cv: '' });
 const cuaToi = () => Object.entries(S.toi).filter(([k]) => !dangBat(S.xoa, 't:' + k)).sort((a, b) => a[1].t - b[1].t).map(([k, x]) => ({ ...x, k, cap: KH.get(k)?.cap || '' }));
 // Câu: câu tự nhập (khoá bắt đầu bằng #) và câu đi kèm từ, câu trùng chỉ giữ một
 const cauNhap = () => Object.entries(S.cau).map(([k, x]) => ({ ...x, k }));
@@ -220,7 +220,7 @@ let TK = null; const canTra = () => {
   if (!TK) N.taiTach().then((t) => { if (!TK) { TK = t; veTra(); } }, loi);
 };
 const veTra = () => { if (M === 'nhap' && $('#kq')) { $('#kq').innerHTML = kq1(); xinNghia(tra(q1)); } if (M === 'nhieu' && $('#kn')) { $('#kn').innerHTML = kqN(); xinNghia(dongN().map((q) => tra(q)[nhieuBo[q] || 0]).filter(Boolean)); } };
-let henDich = 0; const xinNghia = (a) => { clearTimeout(henDich); const t = a.filter((x) => !x.m); if (t.length) henDich = setTimeout(() => N.dich(t.map((x) => ({ w: x.w })), [], (l) => { loiDich = l; veTraNhe(); }), 700); };
+let henDich = 0; const xinNghia = (a) => { clearTimeout(henDich); const t = a.filter((x) => !x.m); if (t.length) henDich = setTimeout(() => N.dich(t.map((x) => ({ w: x.w, d: x.moi })), [], (l) => { loiDich = l; veTraNhe(); }), 700); };
 const veTraNhe = () => { if (document.activeElement?.id !== 'ngh') { if (M === 'nhap' && $('#kq')) $('#kq').innerHTML = kq1(); if (M === 'nhieu' && $('#kn')) $('#kn').innerHTML = kqN(); } };
 const choNghia = () => (loiDich ? `<span class="loi2">${esc(loiDich)}</span>` : '<span class="cho2">Đang tra nghĩa</span>');
 function kq1() {
@@ -262,7 +262,7 @@ async function chay(m, lay) {
     const b = await lay(); if (KQ[m] !== g) return; g.dang = 2; if (M === m) ve();
     g.ds = await N.phanTich(b, coTu, timTu); Object.assign(g, b); g.tu = H.gopTu(g.ds); if (!g.tu.length) throw new Error('Không thấy từ tiếng Nhật nào để học ở đây');
     g.dang = 0; if (KQ[m] !== g) return; if (M === m) ve();
-    const t = g.tu.filter((y) => !xoaT(y.x.k)); N.dich(t.filter((y) => !y.x.m).map((y) => ({ w: y.x.w, c: g.ds[y.k[0]].c })), g.ds.filter((d) => d.m.length).map((d) => d.c), (l) => { g.loiDich = l; capnhat(); });
+    const t = g.tu.filter((y) => !xoaT(y.x.k)); N.dich(t.filter((y) => !y.x.m).map((y) => ({ w: y.x.w, c: g.ds[y.k[0]].c, d: y.x.moi })), g.ds.filter((d) => d.m.length).map((d) => d.c), (l) => { g.loiDich = l; capnhat(); });
   } catch (e) { g.dang = 0; g.loi = e.message; g.khoa = e.khoa; if (KQ[m] === g && M === m) ve(); }
 }
 const LV = [['Tất cả', () => 1], ['N2', (y) => y.x.cap === 'N2'], ['N1', (y) => y.x.cap === 'N1'], ['Khác', (y) => !y.x.cap]];
@@ -298,14 +298,14 @@ async function xemCau() {
   const capnhat = () => { if (KC === g && M === 'nhapcau') ve(); };
   try {
     const ds = (await N.phanTich({ chu: qc.slice(0, 3000) }, coTu, timTu)).slice(0, 30); if (!ds.length) throw new Error('Bạn gõ câu bằng tiếng Nhật nhé');
-    const co = new Set(); g.ds = ds.map((d) => ({ k: '#' + H.khoa(d.c), c: d.c, ru: d.ru, cv: N.NGHIA.c[d.c] || '', x: (d.m.find((t) => /[一-龯]/.test(t.x.w) && KH.has(t.x.k)) || d.m.find((t) => /[一-龯]/.test(t.x.w)) || d.m[0])?.x })).filter((d) => !co.has(d.k) && co.add(d.k));
+    const co = new Set(); g.ds = ds.map((d) => ({ k: '#' + H.khoa(d.c), c: d.c, ru: d.ru, m: d.m, cv: N.NGHIA.c[d.c] || '', x: (d.m.find((t) => /[一-龯]/.test(t.x.w) && KH.has(t.x.k)) || d.m.find((t) => /[一-龯]/.test(t.x.w)) || d.m[0])?.x })).filter((d) => !co.has(d.k) && co.add(d.k));
     g.dang = 0; g.cho = 1; capnhat();
-    await N.dich(g.ds.filter((d) => d.x && !d.x.m).map((d) => ({ w: d.x.w, c: d.c })), g.ds.map((d) => d.c), (l) => { g.loi = l; g.ds.forEach((d) => { d.cv ||= N.NGHIA.c[d.c] || ''; }); capnhat(); }); g.cho = 0; capnhat();
+    await N.dich(g.ds.filter((d) => d.x && !d.x.m).map((d) => ({ w: d.x.w, c: d.c, d: d.x.moi })), g.ds.map((d) => d.c), (l) => { g.loi = l; g.ds.forEach((d) => { d.cv ||= N.NGHIA.c[d.c] || ''; }); capnhat(); }); g.cho = 0; capnhat();
   } catch (e) { g.dang = 0; g.loi = e.message; capnhat(); }
 }
 MAN.nhapcau = () => {
   canTra(); const g = KC, n = g?.ds.filter((d) => d.cv.trim()).length, v = cauNhap().filter((x) => !xoaC(x.k)).sort((a, b) => b.t - a.t).slice(0, 5);
-  return khung(Stoi(), tieuT() + (g?.ds.length ? `<div class="kcau2">${g.loi ? `<p class="bq loi3"><span>${esc(g.loi)}. Bạn tự gõ nghĩa cũng được.</span></p>` : ''}${g.ds.map((d, i) => `<div class="cn"><div class="jp">${ruby(d.ru)}</div>${nb('doccau2', i, 'loa', 'Nghe câu', 0, 'loa')}<input id="cn${i}" data-cn="${i}" value="${esc(d.cv)}" placeholder="${g.cho && !g.loi ? 'Đang dịch' : 'Gõ nghĩa tiếng Việt'}" aria-label="Nghĩa câu ${i + 1}" autocomplete="off"></div>`).join('')}<div class="luu">${nut('suacau', '', 'Sửa câu', 'nut p2')}${nut('luucau', '', `Lưu ${n} câu`, 'nut', n ? '' : 'disabled')}</div></div>`
+  return khung(Stoi(), tieuT() + (g?.ds.length ? `<div class="kcau2">${g.loi ? `<p class="bq loi3"><span>${esc(g.loi)}. Bạn tự gõ nghĩa cũng được.</span></p>` : ''}${g.ds.map((d, i) => `<div class="cn"><div class="jp">${ruby(H.ruCau(d))}</div>${nb('doccau2', i, 'loa', 'Nghe câu', 0, 'loa')}<input id="cn${i}" data-cn="${i}" value="${esc(d.cv)}" placeholder="${g.cho && !g.loi ? 'Đang dịch' : 'Gõ nghĩa tiếng Việt'}" aria-label="Nghĩa câu ${i + 1}" autocomplete="off"></div>`).join('')}<div class="luu">${nut('suacau', '', 'Sửa câu', 'nut p2')}${nut('luucau', '', `Lưu ${n} câu`, 'nut', n ? '' : 'disabled')}</div></div>`
     : `<div class="trn trc"><textarea id="oc" class="jp" lang="ja" aria-label="Câu tiếng Nhật" placeholder="Gõ hoặc dán câu tiếng Nhật, mỗi dòng 1 câu">${esc(qc)}</textarea>${g?.dang ? dangChay(g, ['Đọc câu, thêm cách đọc']) : nut('xemcau', '', 'Dịch câu', 'nut')}${g?.loi ? loiK(g) : ''}</div>`)
     + (v.length ? `<h3 class="lt">Câu vừa thêm</h3>${v.map((x) => dongC(x)).join('')}` : ''), phaiT());
 };
@@ -313,8 +313,8 @@ MAN.nhapcau = () => {
 /* ---------- Đăng nhập ---------- */
 const tkNay = () => { try { return JSON.parse(localStorage.getItem('hn-tk')); } catch { return null; } }, daVao = () => !!(maSo() && tkNay());
 const DN = { v: 'vao', email: '', loi: '', dang: 0 };
-const veLoiDN = () => { const l = $('#dn-l'), b = $('.dn .nut'); if (!l) return; l.textContent = DN.loi; b.disabled = !!DN.dang; b.textContent = DN.dang ? 'Chờ một chút' : DN.v === 'tao' ? 'Tạo tài khoản' : 'Đăng nhập'; };
-MAN.dangnhap = () => `<div class="dnk"><div class="dn"><div class="logo">${ic('mu')}<span>Học Tiếng Nhật</span></div>${seg('dnv', [['vao', 'Đăng nhập'], ['tao', 'Tạo tài khoản']], DN.v)}<form data-f="dangnhap"><label>Email<input id="dn-e" type="email" autocomplete="username" autocapitalize="off" spellcheck="false" value="${esc(DN.email)}"></label><label>Mật khẩu<span class="mk"><input id="dn-p" type="password" autocomplete="${DN.v === 'tao' ? 'new-password' : 'current-password'}">${nut('hienmk', '', 'Hiện')}</span></label><p class="loi2" id="dn-l" role="alert">${esc(DN.loi)}</p><button class="nut">${DN.v === 'tao' ? 'Tạo tài khoản' : 'Đăng nhập'}</button></form><p class="gt">${DN.v === 'tao' ? 'Hãy nhớ mật khẩu này, web không gửi lại được khi bạn quên.' : 'Lần đầu dùng web thì chọn Tạo tài khoản.'}</p></div>${canhMan('dangnhap')}</div>`;
+const veLoiDN = () => { const l = $('#dn-l'), b = $('.dnh .nut'); if (!l) return; l.textContent = DN.loi; b.disabled = !!DN.dang; b.textContent = DN.dang ? 'Chờ một chút' : DN.v === 'tao' ? 'Tạo tài khoản' : 'Đăng nhập'; };
+MAN.dangnhap = () => `<div class="dnk"><div class="dnh"><div class="logo">${ic('mu')}<span>Học Tiếng Nhật</span></div>${seg('dnv', [['vao', 'Đăng nhập'], ['tao', 'Tạo tài khoản']], DN.v)}<form data-f="dangnhap"><label>Email<input id="dn-e" type="email" autocomplete="username" autocapitalize="off" spellcheck="false" value="${esc(DN.email)}"></label><label>Mật khẩu<span class="mk"><input id="dn-p" type="password" autocomplete="${DN.v === 'tao' ? 'new-password' : 'current-password'}">${nut('hienmk', '', 'Hiện')}</span></label><p class="loi2" id="dn-l" role="alert">${esc(DN.loi)}</p><button class="nut">${DN.v === 'tao' ? 'Tạo tài khoản' : 'Đăng nhập'}</button></form><p class="gt">${DN.v === 'tao' ? 'Hãy nhớ mật khẩu này, web không gửi lại được khi bạn quên.' : 'Lần đầu dùng web thì chọn Tạo tài khoản.'}</p></div>${canhMan('dangnhap')}</div>`;
 
 /* ---------- Cài đặt ---------- */
 MAN.caidat = () => { const k = N.khoaGem(); return khung('', `<div class="ti"><h1>Cài đặt và tài khoản</h1></div>
@@ -374,14 +374,14 @@ const A = {
   docw: (k, el) => docTu(el, KQ[M].tu.find((y) => y.x.k === k).x), doccau: (i, el) => doc1(el, KQ[M].ds[i].c, ''),
   boqua: (k) => { const x = KQ[M].tu.find((y) => y.x.k === k).x; if (!KH.has(k) && !S.toi[k]) S.toi[k] = { w: x.w, r: x.r, a: x.a, hv: x.hv, m: x.m, bo: 2, c: '', cv: '', t: Date.now() }; batTat(S.xoa, 't:' + k, true); luu(); veKd(); bao(`Đã xoá <b class="jp">${esc(x.w)}</b>, sau này sẽ bỏ qua`, () => { batTat(S.xoa, 't:' + k, false); if (!S.toi[k]?.c && !KH.has(k)) delete S.toi[k]; luu(); veKd(); }); },
   toitu: (k) => { const g = KQ[M]; if (g.loc) { g.loc = 0; veKd(); } $$('.tc.on').forEach((x) => x.classList.remove('on')); const t = $$('.tc').find((x) => x.dataset.w === k); if (t) { t.classList.add('on'); t.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } },
-  dichlai: () => { const g = KQ[M]; g.loiDich = ''; veKd(); N.dich(g.tu.filter((y) => !y.x.m && !xoaT(y.x.k)).map((y) => ({ w: y.x.w, c: g.ds[y.k[0]].c })), g.ds.filter((d) => d.m.length).map((d) => d.c), (l) => { g.loiDich = l; if (KQ[M] === g) veKd(); }); },
-  luudoan: () => { const g = KQ[M], a = chonDuoc(g); a.forEach((y) => { const d = g.ds[y.k[0]]; them(y.x, '', { c: d.ru, cv: N.NGHIA.c[d.c] || '', u: g.link || '' }); }); luu(); ve(); bao(`Đã lưu ${a.length} từ kèm câu vào ${BO[S.cd.bo]}`); },
+  dichlai: () => { const g = KQ[M]; g.loiDich = ''; veKd(); N.dich(g.tu.filter((y) => !y.x.m && !xoaT(y.x.k)).map((y) => ({ w: y.x.w, c: g.ds[y.k[0]].c, d: y.x.moi })), g.ds.filter((d) => d.m.length).map((d) => d.c), (l) => { g.loiDich = l; if (KQ[M] === g) veKd(); }); },
+  luudoan: () => { const g = KQ[M], a = chonDuoc(g); a.forEach((y) => { const d = g.ds[y.k[0]]; them(y.x, '', { c: H.ruCau(d), cv: N.NGHIA.c[d.c] || '', u: g.link || '' }); }); luu(); ve(); bao(`Đã lưu ${a.length} từ kèm câu vào ${BO[S.cd.bo]}`); },
   xemluc: (s) => { const g = KQ[M], v = $('#vid video'); if (v) { v.currentTime = +s; v.play(); v.scrollIntoView({ block: 'nearest' }); } else if (g.yt) { $('#vid').innerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/${g.yt}?start=${Math.max(0, Math.floor(s) - 1)}&autoplay=1&playsinline=1" allow="autoplay; encrypted-media" allowfullscreen title="Video"></iframe>`; $('#vid').scrollIntoView({ block: 'nearest' }); } },
   kenh: (v) => { const k = S.cd.kenh; cd({ kenh: k.includes(v) ? k.filter((x) => x !== v) : [...k, v] }); ve(); }, laytin: () => { KQ.kenh = null; layTin(); }, dongtin: () => { KQ.kenh = null; ve(); },
   motin: (v) => { tinI = v; const x = Object.values(TIN).flat().find((y) => y.link === v), d = Object.keys(TIN).find((k) => TIN[k].includes(x)); chay('kenh', async () => (x.chu ? { ten: x.ten, nguon: TENK[d], link: v, k: 'yt', chu: x.chu } : { ...(await N.goi('/bai?u=' + encodeURIComponent(v))), nguon: TENK[d], link: v, k: 'bao' })); },
   dangxuat: async () => { const ep = xacNhan === 'dangxuat'; xacNhan = ''; if (!ep) { await dongBo(); if (dongBoLoi) { xacNhan = 'dangxuat'; return ve(); } } clearTimeout(hen); hen = 0; ['hn-so', 'hn-ma', 'hn-tk'].forEach((k) => localStorage.removeItem(k)); S = soMoi(); KT = null; dongBoLuc = 0; dongBoLoi = ''; location.hash = ''; dinhTuyen(); },
   dnv: (v) => { DN.v = v; DN.loi = ''; DN.email = $('#dn-e').value; ve(); }, hienmk: (v, el) => { const o = $('#dn-p'), h = o.type === 'password'; o.type = h ? 'text' : 'password'; el.textContent = h ? 'Ẩn' : 'Hiện'; },
-  luucau: () => { const g = KC, a = g.ds.filter((d) => d.cv.trim()); a.forEach((d) => { const x = d.x; S.cau[d.k] = { c: d.ru, cv: d.cv.trim(), w: x?.w || '', r: x?.r || '', a: x?.a ?? null, hv: x?.hv || '', m: x?.m || '', t: Date.now() }; if (xoaC(d.k)) batTat(S.xoa, 'c:' + d.k, false); }); g.ds = g.ds.filter((d) => !d.cv.trim()); if (!g.ds.length) { KC = null; qc = ''; } luu(); ve(); bao(`Đã lưu ${a.length} câu`); }, suacau: () => { KC = null; ve(); $('#oc').focus(); }, doccau2: (i, el) => doc1(el, KC.ds[i].c, ''), xemcau: () => xemCau(),
+  luucau: () => { const g = KC, a = g.ds.filter((d) => d.cv.trim()); a.forEach((d) => { const x = d.x; S.cau[d.k] = { c: H.ruCau(d), cv: d.cv.trim(), w: x?.w || '', r: x?.r || '', a: x?.a ?? null, hv: x?.hv || '', m: x?.m || '', t: Date.now() }; if (xoaC(d.k)) batTat(S.xoa, 'c:' + d.k, false); }); g.ds = g.ds.filter((d) => !d.cv.trim()); if (!g.ds.length) { KC = null; qc = ''; } luu(); ve(); bao(`Đã lưu ${a.length} câu`); }, suacau: () => { KC = null; ve(); $('#oc').focus(); }, doccau2: (i, el) => doc1(el, KC.ds[i].c, ''), xemcau: () => xemCau(),
   xoakhoa: () => { localStorage.removeItem('hn-gemini'); ve(); },
   tailuu: () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(S)], { type: 'application/json' })); a.download = `so-hoc-nhat-${H.ngayStr()}.json`; a.click(); },
 };

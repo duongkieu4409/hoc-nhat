@@ -69,8 +69,10 @@ export function gopSo(a, b) {
 
 /* ---------- Tách từ trong đoạn văn ---------- */
 export const tachCau = (s) => (String(s).match(/[^。！？!?\n]+[。！？!?]*[」』）)]*/g) || []).map((x) => x.trim()).filter((x) => /[ぁ-んァ-ヶ一-龯]/.test(x));
-const BO = new Set('する ある いる なる できる こと もの ため よう そう とき ところ ほう わけ はず つもり まま 事 物 為 様 時 方 所 居る 有る 成る 為る ない 無い くる 来る いう 言う いく 行く れる られる せる'.split(' '));
-const HAN = /[一-龯々]/;
+const BO = new Set('する ある いる なる できる こと もの ため よう そう とき ところ ほう わけ はず つもり まま 事 物 為 様 時 方 所 居る 有る 成る 為る ない 無い くる 来る いう 言う いく 行く れる られる せる しれる よる ちゃう じゃう みる くださる いただく いかが'.split(' '));
+const HAN = /[一-龯々]/, CHI_HAN = /^[一-龯々]+$/, KATA = /^[ァ-ヶー]+$/;
+// Đuôi chỉ nơi chốn, thời điểm, cách gọi: không ghép vào từ (会社側 → 会社)
+const DUOI_BO = new Set([...'側内中時後前間上下毎別等氏君様達達外頃家分目付宛発着系']);
 // Chữ Hán trong một mảnh kèm cách đọc: 見合わせ + みあわせ → [見合:みあ]わせ
 export function gan(s, r) {
   if (!HAN.test(s) || !r || r === s) return s;
@@ -82,17 +84,35 @@ export function gan(s, r) {
 }
 // toks: kết quả kuromoji của một câu. co(w): từ điển có từ này. tim(w, cách đọc thấy trong câu, nguyên dạng?) trả mục từ.
 export function nhatTu(toks, co, tim) {
-  const m = []; let c = '', i = 0;
+  const m = [], manh = []; let i = 0;
   const doc = (t) => hira(t.reading && t.reading !== '*' ? t.reading : t.surface_form), goc = (t) => (t.basic_form && t.basic_form !== '*' ? t.basic_form : t.surface_form);
-  const vt = []; let p = 0; toks.forEach((t) => { vt.push(p); p += t.surface_form.length; c += gan(t.surface_form, doc(t)); });
+  const vt = []; let p = 0; toks.forEach((t) => { vt.push(p); p += t.surface_form.length; manh.push(gan(t.surface_form, doc(t))); });
   const danh = (t) => (t.pos === '名詞' && !['数', '代名詞'].includes(t.pos_detail_1)) || t.pos === '接頭詞';
+  const la = (t, l) => t && t.pos === '名詞' && l.includes(t.pos_detail_1), sf = (t) => t?.surface_form || '';
+  const don = (t) => (la(t, ['一般', 'サ変接続', '形容動詞語幹', '接尾']) || (la(t, ['副詞可能']) && '朝昼夕夜春夏秋冬'.includes(sf(t)))) && sf(t).length === 1 && CHI_HAN.test(sf(t)), rieng = (t) => la(t, ['固有名詞']) && CHI_HAN.test(sf(t));
+  // Từ mới không có trong từ điển hay bị cắt vụn: ghép lại. Trả {n, w, r, y}, hoặc {n, bo} khi là mảnh tên riêng
+  const ghep = (j) => {
+    const t = toks[j], k = (n, w) => { const g = toks.slice(j, j + n); return { n, w: w || g.map(sf).join(''), r: g.map(doc).join(''), y: 1 }; };
+    if (la(t, ['一般', 'サ変接続', '固有名詞', '接尾', '形容動詞語幹']) && KATA.test(sf(t))) { let n = 1; while (toks[j + n]?.pos === '名詞' && KATA.test(sf(toks[j + n]))) n++; if (don(toks[j + n]) && !DUOI_BO.has(sf(toks[j + n])) && !don(toks[j + n + 1])) n++; return n > 1 ? k(n) : null; } // コス|パ, バツ|イチ
+    if (t.pos === '動詞' && t.conjugated_form?.startsWith('連用形') && HAN.test(sf(t)) && la(toks[j + 1], ['一般', 'サ変接続', '接尾']) && don(toks[j + 1]) && !DUOI_BO.has(sf(toks[j + 1])) && !'出人店今者'.includes(sf(toks[j + 1]))) return k(2); // 推し|活
+    if (don(t) || rieng(t)) {
+      let n = 1; const so = toks[j - 1]?.pos_detail_1 === '数'; while (don(toks[j + n]) || (sf(toks[j + n]).length === 1 && rieng(toks[j + n]))) n++;
+      if (!so && sf(t).length === 1 && n > 1 && n < 4 && !(rieng(t) && rieng(toks[j + 1])) && !rieng(toks[j - 1]) && !rieng(toks[j + n])) { while (n > 1 && DUOI_BO.has(sf(toks[j + n - 1]))) n--; if (n > 1) return k(n); } // 婚|活, 陸|幕|長
+      else if (n > 1 || (don(t) && (rieng(toks[j - 1]) || rieng(toks[j + 1])))) return { n, bo: 1 };
+      if (don(t) && so) return { n: 1, bo: 1 };
+      if (don(t) && la(toks[j + 1], ['一般', 'サ変接続']) && KATA.test(sf(toks[j + 1])) && sf(toks[j + 1]).length > 1) return k(2); // 闇|バイト
+    }
+    if (la(t, ['一般', 'サ変接続', '形容動詞語幹']) && CHI_HAN.test(sf(t)) && sf(t).length > 1) { let n = 1; while (la(toks[j + n], ['接尾']) && CHI_HAN.test(sf(toks[j + n])) && !DUOI_BO.has(sf(toks[j + n]))) n++; if (n === 1 && don(toks[j + 1]) && !DUOI_BO.has(sf(toks[j + 1])) && !(toks[j + 2]?.pos === '名詞' && CHI_HAN.test(sf(toks[j + 2])))) n++; if (n > 1) return k(n); } // 感染|者|数
+    return null;
+  };
   while (i < toks.length) {
     let hit = null;
     for (let n = Math.min(5, toks.length - i); n > 1 && !hit; n--) {
       const g = toks.slice(i, i + n), cuoi = g[n - 1], dau = g.slice(0, -1).map((t) => t.surface_form).join('');
-      if (g.every(danh) && co(dau + cuoi.surface_form)) hit = { n, w: dau + cuoi.surface_form, r: g.map(doc).join(''), y: 1 };
-      else if (['動詞', '形容詞'].includes(cuoi.pos) && !BO.has(goc(cuoi)) && g[0].pos !== '助詞' && g[0].pos !== '助動詞' && g[0].pos !== '記号' && HAN.test(dau) && co(dau + goc(cuoi))) hit = { n, w: dau + goc(cuoi), r: g.map(doc).join(''), y: goc(cuoi) === cuoi.surface_form };
+      if ((g.every(danh) || (n === 2 && g[0].pos === '動詞' && g[0].conjugated_form?.startsWith('連用形') && danh(cuoi) && HAN.test(dau))) && co(dau + cuoi.surface_form)) hit = { n, w: dau + cuoi.surface_form, r: g.map(doc).join(''), y: 1 };
+      else if (['動詞', '形容詞'].includes(cuoi.pos) && !BO.has(goc(cuoi)) && g[0].pos !== '助詞' && g[0].pos !== '助動詞' && g[0].pos !== '記号' && HAN.test(dau + goc(cuoi)) && co(dau + goc(cuoi))) hit = { n, w: dau + goc(cuoi), r: g.map(doc).join(''), y: goc(cuoi) === cuoi.surface_form };
     }
+    if (!hit) { const g = ghep(i); if (g?.bo) { i += g.n; continue; } hit = g; if (g) for (let q = i; q < i + g.n; q++) manh[q] = toks[q].surface_form; }
     if (!hit) {
       const t = toks[i], w = goc(t), l = t.pos_detail_1;
       const ok = ((t.pos === '名詞' && !['数', '代名詞', '非自立', '接尾', '特殊'].includes(l) && (l !== '固有名詞' || co(w, true))) || (['動詞', '形容詞'].includes(t.pos) && l === '自立') || ['副詞', '連体詞', '接続詞'].includes(t.pos))
@@ -101,8 +121,10 @@ export function nhatTu(toks, co, tim) {
     }
     if (hit) { const cu = i; i += hit.n; m.push({ i: vt[cu], n: (vt[i] ?? p) - vt[cu], x: tim(hit.w, hit.r, !!hit.y) }); } else i++;
   }
-  return { c, m };
+  return { c: manh.join(''), m };
 }
+// Câu có furigana, gồm cả từ ghép mà AI vừa cho cách đọc
+export const ruCau = (d) => d.m.reduce((s, t) => (t.x.moi && t.x.r && !s.includes('[' + t.x.w) ? s.replace(t.x.w, gan(t.x.w, t.x.r)) : s), d.ru);
 // Gộp từ trùng, nhớ từ nằm ở câu nào
 export function gopTu(ds) {
   const co = new Map();

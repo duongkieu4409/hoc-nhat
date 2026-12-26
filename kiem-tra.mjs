@@ -50,6 +50,11 @@ test('tách từ: đủ từ, đưa về nguyên dạng, bỏ trợ từ và s�
   const b = nhat('来月から電気料金が値上がりします。私は推し活で忙しいですが、至急チケットを予約しました。二時間かかりました。'); console.log(b.join(' '));
   for (const w of ['来月', '電気', '料金', '値上がり', '忙しい', '至急', 'チケット', '予約']) ok(b.includes(w), w);
 });
+test('tách từ: từ mới và từ ghép giữ nguyên cả từ', () => {
+  const co = { '婚活してる女の子が': '婚活 女の子', '就活で忙しい大学生が推し活もする': '就活 忙しい 大学生 推し活', '終活や妊活、朝活、腸活': '終活 妊活 朝活 腸活', 'コスパのいい居酒屋で飲み会をした': 'コスパ いい 居酒屋 飲み会', '既読スルーされた': '既読 スルー', '闇バイトの感染者数と利用客': '闇バイト 感染者数 利用客', '三人の人が会社側に水を出した': '人 会社 水 出す', '首都高速で飲酒運転': '首都 高速 飲酒 運転' };
+  for (const c in co) eq(nhat(c).join(' '), co[c]);
+  const d = H.nhatTu(tk.tokenize('既読スルーされた'), () => false, (w, r) => ({ w, r: 'きどく', moi: w === '既読' })); eq(d.c, '既読スルーされた'); eq(H.ruCau({ ru: d.c, m: d.m }), '[既読:きどく]スルーされた');
+});
 test('dữ liệu từ', () => { ok(T.length > 4400); ok(T.every((x) => x[0] && x[1] && x[3] && x.length === 6)); eq(new Set(T.map((x) => x[0] + '|' + x[1])).size, T.length); });
 test('máy chủ: chặn link nội bộ, đọc bài, đọc JSON', () => {
   for (const u of ['http://127.0.0.1/', 'http://localhost/', 'file:///etc/passwd', 'http://[::1]/', 'http://a.local/', 'https://x.com:8080/', 'abc']) assert.throws(() => linkSach(u), u);
