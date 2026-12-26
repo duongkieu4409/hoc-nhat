@@ -1,0 +1,129 @@
+// Nói chuyện với bên ngoài: máy chủ, Gemini (nếu người học dán khoá riêng), TikTok, file video, giọng đọc
+import { khoa, moc, hira, tachCau, nhatTu } from './hoc.js';
+export const MC = 'https://hoc-nhat.duongkieu4409.workers.dev';
+const GEM = ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-3.8-flash'];
+
+export async function goi(duong, tuy) {
+  let r; try { r = await fetch(MC + duong, tuy); } catch { throw new Error('Không có mạng hoặc máy chủ đang bận, thử lại sau'); }
+  const d = await r.json().catch(() => ({ loi: 'Máy chủ trả lời lạ (mã ' + r.status + ')' }));
+  if (!r.ok || d.loi) throw new Error(d.loi || 'Lỗi ' + r.status);
+  return d;
+}
+export const khoaGem = () => localStorage.getItem('hn-gemini') || '';
+async function gemini(parts) {
+  let loi = '';
+  for (const m of GEM) {
+    let r; try { r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': khoaGem() }, body: JSON.stringify({ contents: [{ parts }], generationConfig: { responseMimeType: 'application/json', temperature: 0.1 } }) }); }
+    catch { throw new Error('Không nối được tới Gemini'); }
+    if (r.status === 400 || r.status === 403) { const e = await r.json().catch(() => ({})); if (/API key/i.test(e.error?.message || '') || r.status === 403) throw new Error('Khoá Gemini chưa đúng, xem lại ở Cài đặt'); loi = 'Gemini không đọc được nội dung này'; continue; }
+    if (!r.ok) { loi = r.status === 429 ? 'Khoá Gemini đã hết lượt hôm nay' : 'Gemini đang bận, thử lại sau'; continue; }
+    try { return JSON.parse((await r.json()).candidates[0].content.parts.map((p) => p.text || '').join('')); } catch { loi = 'Gemini trả lời lạ, thử lại'; }
+  }
+  throw new Error(loi);
+}
+
+/* ---------- Dịch nghĩa, nhớ lại trên máy ---------- */
+export const NGHIA = JSON.parse(localStorage.getItem('hn-nghia') || '{"t":{},"c":{}}');
+const luuNghia = () => { try { localStorage.setItem('hn-nghia', JSON.stringify(NGHIA)); } catch { NGHIA.t = {}; NGHIA.c = {}; localStorage.removeItem('hn-nghia'); } };
+const dangDich = new Set();
+// tu: [{w, c}], cau: [chuỗi]. Gọi xong(lỗi?) sau mỗi lượt
+export async function dich(tu, cau, xong) {
+  tu = tu.filter((x) => !NGHIA.t[x.w] && !dangDich.has('t' + x.w)); cau = [...new Set(cau)].filter((x) => !NGHIA.c[x] && !dangDich.has('c' + x));
+  tu.forEach((x) => dangDich.add('t' + x.w)); cau.forEach((x) => dangDich.add('c' + x));
+  const lo = []; for (let i = 0; i * 18 < tu.length || i * 6 < cau.length; i++) lo.push([tu.slice(i * 18, i * 18 + 18), cau.slice(i * 6, i * 6 + 6)]);
+  let loi = ''; const lam = async () => {
+    for (let g; (g = lo.shift());) {
+      try {
+        const b = { tu: g[0].map((x) => ({ w: x.w, c: x.c })), cau: g[1] };
+        const d = khoaGem()
+          ? await gemini([{ text: `Người học là người Việt trình độ N2. "tu": viết nghĩa tiếng Việt ngắn, tự nhiên cho từng từ (1 đến 3 nghĩa, cách nhau dấu phẩy, nghĩa hợp với câu c đứng trước). "cau": dịch từng câu sang tiếng Việt tự nhiên, đủ ý. Trả JSON {"tu":[{"w":"","m":""}],"cau":[""]} đúng thứ tự, đủ số lượng.\n${JSON.stringify(b)}` }])
+          : await goi('/nghia', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) });
+        const n = new Map((d.tu || []).map((x) => [x.w, x.m]));
+        g[0].forEach((x) => { const m = n.get(x.w); if (m) NGHIA.t[x.w] = String(m); });
+        g[1].forEach((x, i) => { if (d.cau?.[i]) NGHIA.c[x] = String(d.cau[i]); });
+        luuNghia();
+      } catch (e) { loi = e.message; lo.length = 0; }
+      finally { g[0].forEach((x) => dangDich.delete('t' + x.w)); g[1].forEach((x) => dangDich.delete('c' + x)); }
+      xong(loi);
+    }
+  };
+  await Promise.all([lam(), lam(), lam()]);
+}
+
+/* ---------- Tra cách đọc, trọng âm và tách từ ---------- */
+let amP = null, tkP = null;
+export const AM = { w: new Map(), r: new Map(), co: false };
+export const taiAm = () => (amP ??= fetch('du-lieu/trong-am.txt').then((r) => { if (!r.ok) throw 0; return r.text(); }).then((t) => {
+  for (const l of t.split('\n')) { const [w, r0, a] = l.split('\t'), r = r0 || w, x = [w, r, +a]; AM.w.has(w) ? AM.w.get(w).push(x) : AM.w.set(w, [x]); const h = hira(r); AM.r.has(h) ? AM.r.get(h).push(x) : AM.r.set(h, [x]); }
+  AM.co = true;
+}).catch(() => { amP = null; throw new Error('Chưa tải được từ điển, kiểm tra mạng rồi thử lại'); }));
+export const taiTach = () => (tkP ??= new Promise((ok, no) => {
+  const s = document.createElement('script'); s.src = 'tach/kuromoji.js'; s.onerror = no;
+  s.onload = () => window.kuromoji.builder({ dicPath: 'tach/dict' }).build((e, t) => (e ? no(e) : ok(t))); document.head.append(s);
+}).catch(() => { tkP = null; throw new Error('Chưa tải được bộ tách từ, kiểm tra mạng rồi thử lại'); }));
+
+/* ---------- Lấy chữ từ link và file ---------- */
+export const NGUON = [[/^https?:\/\/([\w-]+\.)*tiktok\.com\//, 'TikTok', 'tt'], [/^https?:\/\/(([\w-]+\.)*youtube\.com|youtu\.be)\//, 'YouTube', 'yt'], [/^https?:\/\/(([\w-]+\.)*facebook\.com|fb\.watch)\//, 'Facebook', 'fb'], [/^https?:\/\/([\w-]+\.)*instagram\.com\//, 'Instagram', 'ig'], [/^https?:\/\/[^\s/]+\.[^\s]+/, 'Bài báo', 'bao']];
+export const nguonCua = (u) => { const n = NGUON.find((x) => x[0].test(u.trim())); return n ? { ten: n[1], k: n[2] } : null; };
+export const idYt = (u) => (u.match(/(?:v=|youtu\.be\/|shorts\/|live\/|embed\/)([\w-]{11})/) || [])[1] || '';
+const nghe = async (b) => { const d = await goi('/nghe', { method: 'POST', body: b }); if (!d.doan.length) throw new Error('Không nghe thấy lời nói trong video này'); return d.doan; };
+
+// Rút tiếng thành WAV 16 kHz một kênh, để video dài vẫn gửi được
+async function rutTieng(blob) {
+  const AC = window.AudioContext || window.webkitAudioContext, c = new AC();
+  let a; try { a = await c.decodeAudioData(await blob.arrayBuffer()); } catch { throw new Error('Trình duyệt không đọc được tiếng của file này'); } finally { c.close(); }
+  const giay = Math.min(a.duration, 720), o = new OfflineAudioContext(1, Math.ceil(giay * 16000), 16000), s = o.createBufferSource();
+  s.buffer = a; s.connect(o.destination); s.start(); const d = (await o.startRendering()).getChannelData(0), v = new DataView(new ArrayBuffer(44 + d.length * 2));
+  const chu = (i, t) => [...t].forEach((x, k) => v.setUint8(i + k, x.charCodeAt(0)));
+  chu(0, 'RIFF'); v.setUint32(4, 36 + d.length * 2, true); chu(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, 16000, true); v.setUint32(28, 32000, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); chu(36, 'data'); v.setUint32(40, d.length * 2, true);
+  for (let i = 0; i < d.length; i++) v.setInt16(44 + i * 2, Math.max(-1, Math.min(1, d[i])) * 32767, true);
+  return new Blob([v], { type: 'audio/wav' });
+}
+export async function tuFile(f) {
+  if (f.size > 400e6) throw new Error('File quá nặng, chọn file dưới 400 MB');
+  const b = f.size > 8e6 ? await rutTieng(f) : f;
+  return { ten: f.name.replace(/\.\w+$/, ''), nguon: 'File của bạn', k: 'file', video: URL.createObjectURL(f), doan: await nghe(b) };
+}
+export async function tuLink(u) {
+  u = u.trim(); const n = nguonCua(u); if (!n) throw new Error('Link chưa đúng. Link cần bắt đầu bằng https://');
+  const g = { nguon: n.ten, k: n.k, link: u };
+  if (n.k === 'bao') { const b = await goi('/bai?u=' + encodeURIComponent(u)); return { ...g, ten: b.ten || 'Bài báo', chu: b.chu }; }
+  if (n.k === 'tt') {
+    const d = await fetch('https://www.tikwm.com/api/?url=' + encodeURIComponent(u)).then((r) => r.json()).catch(() => null);
+    if (!d?.data?.play) throw new Error('Chưa tải được video TikTok này. Bạn lưu video về máy rồi bấm Chọn file nhé.');
+    const f = await fetch(d.data.play).then((r) => { if (!r.ok) throw 0; return r.blob(); }).catch(() => { throw new Error('Chưa tải được video TikTok này. Bạn lưu video về máy rồi bấm Chọn file nhé.'); });
+    return { ...g, ten: d.data.title || 'Video TikTok', video: URL.createObjectURL(f), doan: await nghe(f.size > 8e6 ? await rutTieng(f) : f) };
+  }
+  if (n.k === 'yt') {
+    if (!idYt(u)) throw new Error('Link YouTube chưa đúng');
+    if (!khoaGem()) { const e = new Error('YouTube chỉ cho Gemini của Google đọc video. Bạn dán khoá Gemini miễn phí vào Cài đặt một lần là dùng được.'); e.khoa = 1; throw e; }
+    const d = await gemini([{ file_data: { file_uri: 'https://www.youtube.com/watch?v=' + idYt(u) } }, { text: 'Chép lại nguyên văn lời nói tiếng Nhật trong video, chia theo từng câu. Trả JSON {"ten":"tên video","doan":[{"s":giây bắt đầu (số),"t":"câu tiếng Nhật"}]}. Không dịch, không thêm chữ.' }]);
+    if (!d.doan?.length) throw new Error('Không nghe thấy tiếng Nhật trong video này');
+    return { ...g, ten: d.ten || 'Video YouTube', yt: idYt(u), doan: d.doan.map((x) => ({ s: +x.s || 0, t: String(x.t || '') })) };
+  }
+  throw new Error(`${n.ten} không cho web khác đọc video. Bạn lưu video về máy rồi bấm Chọn file nhé.`);
+}
+// Chữ hoặc các đoạn có giờ → câu đã tách từ
+export async function phanTich(b, co, tim) {
+  const [tk] = await Promise.all([taiTach(), taiAm()]);
+  const cau = b.doan ? b.doan.flatMap((d) => tachCau(d.t).map((c) => ({ c, s: d.s }))) : tachCau(b.chu).map((c) => ({ c }));
+  return cau.slice(0, 120).map(({ c, s }) => { const r = nhatTu(tk.tokenize(c), co, tim); return { c, ru: r.c, s, m: r.m }; });
+}
+
+/* ---------- Giọng đọc ---------- */
+let au = null, xongDoc = null;
+export function dungDoc() { au?.pause(); try { speechSynthesis.cancel(); } catch { /* máy không có giọng */ } const f = xongDoc; xongDoc = null; f?.(); }
+// file: khoá file tiếng có sẵn, không có thì dùng giọng Nhật của máy
+export function docTo(chu, file, giong, cham, xong) {
+  dungDoc(); xongDoc = xong; const het = () => { if (xongDoc === xong) { xongDoc = null; xong(); } };
+  const may = () => {
+    if (!window.speechSynthesis) return het();
+    const u = new SpeechSynthesisUtterance(moc(chu)), v = speechSynthesis.getVoices().filter((x) => /^ja/i.test(x.lang));
+    u.lang = 'ja-JP'; u.rate = cham ? 0.7 : 0.95; u.voice = v.find((x) => (giong === 'k' ? /otoya|hattori|keita|ichiro|男/i : /o-ren|kyoko|nanami|haruka|google|女/i).test(x.name)) || v[0] || null;
+    u.onend = u.onerror = het; speechSynthesis.speak(u);
+  };
+  if (!file) return may();
+  au ??= new Audio(); au.onended = het; au.onerror = () => { if (xongDoc === xong) may(); };
+  au.src = `am/${giong}/${khoa(file)}.mp3`; au.preservesPitch = true; au.playbackRate = au.defaultPlaybackRate = cham ? 0.75 : 1;
+  au.play().catch((e) => { if (e.name === 'NotAllowedError') het(); });
+}

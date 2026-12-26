@@ -67,7 +67,7 @@ export function rutBai(h) {
   // Lấy từ chỗ bắt đầu thân bài nếu trang có đánh dấu, để tránh chữ của bài khác
   const d = h.search(/<(div|section|article)[^>]*(class|id|itemprop)="[^"]*(article[-_]?body|articleBody|entry-content|post-content|news[-_]?text|body-text|articleDetail-content)/i);
   if (d > 0) h = h.slice(d);
-  const cat = h.search(/<\/article>/i); if (cat > 300) h = h.slice(0, cat);
+  const cat = h.search(/<\/article>/i); if (cat > 40) h = h.slice(0, cat);
   const cauOk = (x) => /[ぁ-ん]/.test(x) && x.length > 8 && !BO.test(x);
   let p = [...h.matchAll(/<p\b[^>]*>([\s\S]*?)<\/p>/gi)].map((x) => chuThuong(x[1])).filter(cauOk);
   if (p.join('').length < 80) p = chuThuong(h.replace(/<\/(div|li|h\d|section|p)>/gi, '\n')).split('\n').map((x) => x.trim()).filter((x) => cauOk(x) && /[。！？]/.test(x));

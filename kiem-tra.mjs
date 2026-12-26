@@ -1,0 +1,60 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import fs from 'node:fs';
+import * as H from './hoc.js';
+import { linkSach, rutBai, layJson } from './may-chu/index.js';
+const eq = assert.deepEqual, ok = assert.ok;
+
+test('lịch tuần đúng như đã chốt: mới, mới, ôn, mới, mới, ôn, ôn cả 4 bài', () => {
+  eq(H.lichTuan(H.PP0).map((x) => x.l + x.b), ['m1', 'm2', 'o1,2', 'm3', 'm4', 'o3,4', 'a1,2,3,4']);
+  eq(H.ngayHoc(H.PP0, 7).b, [5]); eq(H.ngayHoc(H.PP0, 13).b, [5, 6, 7, 8]);
+  eq(H.lichTuan({ ...H.PP0, lien: 1 }).map((x) => x.l).join(''), 'momomoa');
+  eq(H.lichTuan({ ...H.PP0, lien: 3 }).map((x) => x.l).join(''), 'mmmomma');
+});
+test('việc trong ngày', () => {
+  eq(H.viecNgay(H.PP0, 0).map((x) => x.id), ['g-1', 't-kt', 't-doc']);
+  const v = H.viecNgay(H.PP0, 1); eq(v[0].b, [1]); eq(v[2], { id: 'g-2', buoi: 'g', v: 'doc', b: [2], n: 7 });
+  eq(H.viecNgay(H.PP0, 2).filter((x) => x.buoi === 'g').map((x) => x.n), [3, 3]);
+  eq(H.viecNgay(H.PP0, 7)[0].b, [1, 2, 3, 4]);
+});
+test('chấm đáp án', () => {
+  const x = { w: '呆れる', r: 'あきれる', m: 'ngán ngẩm, chịu thua, ngao ngán' };
+  for (const s of ['ngán ngẩm', 'Ngan ngam', 'chịu thua ', 'ngán ngẩm lắm']) ok(H.dung(s, x, 'nv'), s);
+  for (const s of ['', ' ', 'ngắn ngầm', 'chịu', 'vui']) ok(!H.dung(s, x, 'nv'), s);
+  for (const s of ['呆れる', 'あきれる', 'アキレル']) ok(H.dung(s, x, 'vn'), s);
+  ok(!H.dung('あきる', x, 'vn')); ok(H.dung('khoan', { w: 'x', r: '', m: 'quyển (sách), khoan' }, 'nv'));
+});
+test('gộp sổ hai máy: lần bấm sau thắng, không mất từ', () => {
+  const a = { v: 1, cd: { t: 5, cap: 'N2' }, sao: { x: 10, y: -30 }, xoa: { q: 5 }, kq: { x: [1, 9] }, toi: { a: { t: 1 } }, pp: { N2: { t: 3, d: 1 } }, diem: [{ t: 1, ten: 'a' }] };
+  const b = { v: 1, cd: { t: 9, cap: 'N1' }, sao: { x: -20, y: 25, z: 1 }, xoa: {}, kq: { x: [0, 12] }, toi: { b: { t: 2 } }, pp: { N2: { t: 8, d: 2 }, N1: { t: 1 } }, diem: [{ t: 1, ten: 'a' }, { t: 2, ten: 'b' }] };
+  const r = H.gopSo(a, b); eq(r, H.gopSo(b, a));
+  ok(!H.dangBat(r.sao, 'x')); ok(!H.dangBat(r.sao, 'y')); ok(H.dangBat(r.sao, 'z')); ok(H.dangBat(r.xoa, 'q'));
+  eq([r.cd.cap, r.kq.x[0], Object.keys(r.toi).length, r.pp.N2.d, r.diem.length], ['N1', 0, 2, 2, 2]); eq(H.gopSo(r, r), r);
+});
+test('gắn furigana', () => { eq(H.gan('見合わせ', 'みあわせ'), '[見合:みあ]わせ'); eq(H.gan('お風呂', 'おふろ'), 'お[風呂:ふろ]'); eq(H.gan('する', 'する'), 'する'); eq(H.moc('[雨:あめ]で'), '雨で'); });
+test('mã file tiếng', () => { eq(H.khoa('意義|いぎ'), '2bff229kh4g'); eq(H.khoa('文化'), '10022u2v46l'); });
+
+const T = JSON.parse(fs.readFileSync('du-lieu/tu.json')), TD = new Map(T.map((x) => [x[0], x])), AM = new Map(fs.readFileSync('du-lieu/trong-am.txt', 'utf8').split('\n').map((l) => l.split('\t')).map((x) => [x[0], x[1]]));
+// bản kuromoji cho trình duyệt đọc từ điển bằng XHR, ở đây đọc từ ổ đĩa
+globalThis.XMLHttpRequest = class { open(_, u) { this.u = u; } send() { const b = fs.readFileSync(this.u); this.status = 200; this.response = b.buffer.slice(b.byteOffset, b.byteOffset + b.length); setTimeout(() => this.onload()); } };
+const kuromoji = createRequire(import.meta.url)('./tach/kuromoji.js');
+const tk = await new Promise((a, b) => kuromoji.builder({ dicPath: 'tach/dict' }).build((e, t) => (e ? b(e) : a(t))));
+const nhat = (s) => H.gopTu(H.tachCau(s).map((c) => H.nhatTu(tk.tokenize(c), (w, td) => TD.has(w) || (!td && AM.has(w)), (w, r) => ({ k: w, w, r })))).map((y) => y.x.w);
+test('tách từ: đủ từ, đưa về nguyên dạng, bỏ trợ từ và số', () => {
+  const a = nhat('昨日の夜、関東地方で強い地震がありました。この影響で、電車が一時運転を見合わせました。駅では多くの人が運転の再開を待っていました。気象庁は、今後も余震に注意するよう呼びかけています。');
+  console.log(a.join(' '));
+  for (const w of ['昨日', '夜', '強い', '地震', '影響', '電車', '運転', '見合わせる', '駅', '人', '再開', '待つ', '余震', '注意', '呼びかける']) ok(a.includes(w), w);
+  for (const w of ['の', 'が', 'ある', 'する', 'この', 'いる']) ok(!a.includes(w), w);
+  eq(new Set(a).size, a.length);
+  const b = nhat('来月から電気料金が値上がりします。私は推し活で忙しいですが、至急チケットを予約しました。二時間かかりました。'); console.log(b.join(' '));
+  for (const w of ['来月', '電気', '料金', '値上がり', '忙しい', '至急', 'チケット', '予約']) ok(b.includes(w), w);
+});
+test('dữ liệu từ', () => { ok(T.length > 4400); ok(T.every((x) => x[0] && x[1] && x[3])); eq(new Set(T.map((x) => x[0] + '|' + x[1])).size, T.length); });
+test('máy chủ: chặn link nội bộ, đọc bài, đọc JSON', () => {
+  for (const u of ['http://127.0.0.1/', 'http://localhost/', 'file:///etc/passwd', 'http://[::1]/', 'http://a.local/', 'https://x.com:8080/', 'abc']) assert.throws(() => linkSach(u), u);
+  ok(linkSach('https://www.fnn.jp/articles/-/1'));
+  const b = rutBai('<title>題 | FNN</title><p>外の文章です、関係ありません。</p><div class="article-body"><p>大阪で新しい水族館がオープンしました。</p><script>x</script><p>朝から多くの人が並びました&amp;。</p></div></article><p>別の記事の文章です、これは要りません。</p>');
+  eq(b, { ten: '題', anh: '', chu: '大阪で新しい水族館がオープンしました。\n朝から多くの人が並びました&。' });
+  eq(layJson('```json\n{"a":1}\n```'), { a: 1 });
+});
