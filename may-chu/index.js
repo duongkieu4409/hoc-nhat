@@ -1,4 +1,4 @@
-// Máy chủ của web Học Nhật Mỗi Ngày (Cloudflare Worker, gói miễn phí).
+// Máy chủ của web Học Tiếng Nhật (Cloudflare Worker, gói miễn phí).
 // /nghia  dịch nghĩa từ và câu      /bai   đọc chữ của một bài báo
 // /kenh   tin mới của các đài Nhật  /nghe  chép lời một file video, âm thanh
 // /so/<mã> sổ học (dấu sao, từ đã xoá, từ của tôi) để dùng chung nhiều máy
@@ -151,7 +151,7 @@ export default {
   async fetch(req, env) {
     const o = req.headers.get('origin') || '', p = new URL(req.url);
     if (req.method === 'OPTIONS') return new Response(null, { headers: dau(o) });
-    if (!WEB.includes(o)) return tra({ loi: 'Chỉ dùng từ web Học Nhật' }, o, 403);
+    if (!WEB.includes(o)) return tra({ loi: 'Chỉ dùng từ web Học Tiếng Nhật' }, o, 403);
     try {
       if (p.pathname === '/nghia' && req.method === 'POST') return tra(await nghia(env, await req.json()), o);
       if (p.pathname === '/bai') return tra(await bai(p.searchParams.get('u') || ''), o);

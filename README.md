@@ -1,4 +1,4 @@
-# Học Nhật Mỗi Ngày
+# Học Tiếng Nhật
 
 Web học từ vựng, câu N2 và N1: https://duongkieu4409.github.io/hoc-nhat/
 

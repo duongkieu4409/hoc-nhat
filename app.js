@@ -1,4 +1,4 @@
-// Màn hình và thao tác của web Học Nhật Mỗi Ngày
+// Màn hình và thao tác của web Học Tiếng Nhật
 import * as H from './hoc.js';
 import * as N from './nguon.js';
 const { moc, hira, dangBat, batTat } = H, $ = (q, g = document) => g.querySelector(q), $$ = (q, g = document) => [...g.querySelectorAll(q)];
@@ -79,7 +79,7 @@ const capB = () => ['N2', 'N1'].map((x) => nut('cap', x, x, S.cd.cap === x ? 'on
 function khung(st, trai, phai) {
   const t = NHOM[M] || M, a = nguonTu(S.cd.cap), n = a.filter((x) => thuoc(x.k) || xoaT(x.k)).length;
   const me = (k) => ME.map((m) => `<a href="#${m[0]}" class="${k ? 'mn' : ''} ${m[0] === t ? 'on' : ''}" ${m[0] === t ? 'aria-current="page"' : ''}>${ic(m[2])}<span>${m[k ? 1 : 3]}</span></a>`).join('');
-  return `<aside class="sb0"><div class="logo">${ic('mu')}<span>Học Nhật Mỗi Ngày</span></div><div class="cap">${capB()}</div><nav class="mns">${me(1)}</nav><div class="ho">Đã thuộc ${S.cd.cap}<b>${n} trên ${a.length} từ</b><div class="bar"><i style="width:${(n / a.length) * 100}%"></i></div></div></aside>
+  return `<aside class="sb0"><div class="logo">${ic('mu')}<span>Học Tiếng Nhật</span></div><div class="cap">${capB()}</div><nav class="mns">${me(1)}</nav><div class="ho">Đã thuộc ${S.cd.cap}<b>${n} trên ${a.length} từ</b><div class="bar"><i style="width:${(n / a.length) * 100}%"></i></div></div></aside>
 <main><div class="hd"><div class="mbo">${capB()}</div><label class="tim">${ic('tim')}<input id="tim" type="search" placeholder="Tìm từ, câu" aria-label="Tìm từ, câu" value="${esc(M === 'tim' ? qTim : '')}" autocomplete="off"></label>${nut('nen', '', ic(S.cd.toi ? 'trang' : 'nang'), 'tron sang', `aria-label="${S.cd.toi ? 'Đổi sang nền sáng' : 'Đổi sang nền tối'}"`)}<a class="tron k" href="#caidat" aria-label="Cài đặt và sổ học">${ic('banh')}</a></div>
 ${st ? `<div class="st">${st}</div>` : ''}<div class="lu ${M === 'cau' || M === 'saocau' ? 'cau' : ''}"><section class="cd chinh">${trai}</section>${phai ? `<div class="ph ${moTuy ? 'mo' : ''}">${nut('tuy', '', ic('banh') + (moTuy ? 'Thu gọn tuỳ chọn' : 'Tuỳ chọn'), 'tuy', `aria-expanded="${moTuy}"`)}${phai}</div>` : ''}</div></main><nav class="tab">${me(0)}</nav>`;
 }
