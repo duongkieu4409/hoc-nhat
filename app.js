@@ -1,4 +1,5 @@
 // Màn hình và thao tác của web Học Tiếng Nhật
+import { canhMan } from './canh.js';
 import * as H from './hoc.js';
 import * as N from './nguon.js';
 const { moc, hira, dangBat, batTat } = H, $ = (q, g = document) => g.querySelector(q), $$ = (q, g = document) => [...g.querySelectorAll(q)];
@@ -54,8 +55,7 @@ const tk = (a, v, t, on) => `<button type="button" role="checkbox" aria-checked=
 const the = (a, b, c, k = '') => `<div class="s ${k}"><div class="i">${ic(c, c === 'sao')}</div><div><small>${a}</small><b>${b}</b></div></div>`;
 const op = (...x) => `<div class="cd op">${x.join('')}</div>`;
 const trong = (t) => `<p class="trong">${t}</p>`;
-const FUJI = '<svg viewBox="0 0 272 210" preserveAspectRatio="xMidYMax meet" aria-hidden="true"><path fill="#dbe9fc" d="M0-200h272v410H0z"/><circle cx="212" cy="46" r="23" fill="#ef6a55"/><path fill="#fff" d="M30 52q4-14 18-11 8-12 21-3 14 1 13 14z"/><path fill="#6f8fd8" d="M8 170L110 66q12-9 24 0l116 104z"/><path fill="#fff" d="M88 88l22-22q12-9 24 0l24 22-13 9-11-8-12 11-12-11-11 9z"/><path fill="#b9d3f5" d="M0 162h272v48H0z"/><path fill="#8cb58f" d="M0 164q70-16 140 0t132-4v16H0z"/><path fill="#c9402f" d="M196 122h52v7h-52zM201 133h42v5h-42zM205 129h6v42h-6zM233 129h6v42h-6z"/><g fill="#f6b3c6"><circle cx="18" cy="122" r="20"/><circle cx="42" cy="134" r="15"/><circle cx="10" cy="146" r="16"/></g><path fill="#8a5a4a" d="M12 142h6v32h-6z"/><path fill="#d3e5fb" d="M70 186h70v3H70zM120 196h90v3h-90z"/></svg>';
-const fj = (a, t, v = '', tat) => `<div class="fj">${FUJI}<div class="w">${nut(a, v, t + ' ' + ic('phai'), 'nut', tat ? 'disabled' : '')}</div></div>`;
+const fj = (a, t, v = '', tat) => `<div class="fj">${canhMan(M, 1)}<div class="w">${nut(a, v, t + ' ' + ic('phai'), 'nut', tat ? 'disabled' : '')}</div></div>`;
 const cao = (r, a) => { const m = H.nhip(r); return `<span class="p">${m.map((x, i) => `<i class="${(a === 1 ? i === 0 : a === 0 ? i > 0 || m.length === 1 : i > 0 && i < a) ? 'h' : ''} ${a && i === a - 1 ? 'ha' : ''}">${x}</i>`).join('')}</span>`; };
 const doc = (x, luon) => (S.cd.fu || luon ? (x.a == null || !(S.cd.ta || luon) ? (x.r && x.r !== x.w || luon ? `<span class="p tr">${esc(x.r)}</span>` : '') : cao(x.r, x.a)) : S.cd.ta && x.a != null && !/[一-龯]/.test(x.w) ? cao(x.r, x.a) : '');
 const ruby = (s) => esc(s).replace(/\[([^:\]]+):([^\]]+)\]/g, S.cd.fu ? '<ruby>$1<rt>$2</rt></ruby>' : '$1');
@@ -81,7 +81,7 @@ function khung(st, trai, phai) {
   const me = (k) => ME.map((m) => `<a href="#${m[0]}" class="${k ? 'mn' : ''} ${m[0] === t ? 'on' : ''}" ${m[0] === t ? 'aria-current="page"' : ''}>${ic(m[2])}<span>${m[k ? 1 : 3]}</span></a>`).join('');
   return `<aside class="sb0"><div class="logo">${ic('mu')}<span>Học Tiếng Nhật</span></div><div class="cap">${capB()}</div><nav class="mns">${me(1)}</nav><div class="ho">Đã thuộc ${S.cd.cap}<b>${n} trên ${a.length} từ</b><div class="bar"><i style="width:${(n / a.length) * 100}%"></i></div></div></aside>
 <main><div class="hd"><div class="mbo">${capB()}</div><label class="tim">${ic('tim')}<input id="tim" type="search" placeholder="Tìm từ, câu" aria-label="Tìm từ, câu" value="${esc(M === 'tim' ? qTim : '')}" autocomplete="off"></label>${nut('nen', '', ic(S.cd.toi ? 'trang' : 'nang'), 'tron sang', `aria-label="${S.cd.toi ? 'Đổi sang nền sáng' : 'Đổi sang nền tối'}"`)}<a class="tron k" href="#caidat" aria-label="Cài đặt và sổ học">${ic('banh')}</a></div>
-${st ? `<div class="st">${st}</div>` : ''}<div class="lu ${M === 'cau' || M === 'saocau' ? 'cau' : ''}"><section class="cd chinh">${trai}</section>${phai ? `<div class="ph ${moTuy ? 'mo' : ''}">${nut('tuy', '', ic('banh') + (moTuy ? 'Thu gọn tuỳ chọn' : 'Tuỳ chọn'), 'tuy', `aria-expanded="${moTuy}"`)}${phai}</div>` : ''}</div></main><nav class="tab">${me(0)}</nav>`;
+${st ? `<div class="st">${st}</div>` : ''}<div class="lu ${M === 'cau' || M === 'saocau' ? 'cau' : ''}"><section class="cd chinh">${trai}<div class="lap">${canhMan(M)}</div></section>${phai ? `<div class="ph ${moTuy ? 'mo' : ''}">${nut('tuy', '', ic('banh') + (moTuy ? 'Thu gọn tuỳ chọn' : 'Tuỳ chọn'), 'tuy', `aria-expanded="${moTuy}"`)}${phai}${phai.includes('class="fj"') ? '' : `<div class="fj tranh">${canhMan(M, 1)}</div>`}</div>` : ''}</div></main><nav class="tab">${me(0)}</nav>`;
 }
 const S0 = (ds, cau) => the('Bài đang học', `${ds.length} ${cau ? 'câu' : 'từ'}`, 'sach') + the('Đã thuộc', `${ds.filter((x) => thuoc(x.k)).length} từ`, 'tick', 'b') + the('Có dấu sao', `${ds.filter((x) => dangBat(S.sao, (cau ? 'c:' : 't:') + x.k)).length} ${cau ? 'câu' : 'từ'}`, 'sao', 'c');
 
