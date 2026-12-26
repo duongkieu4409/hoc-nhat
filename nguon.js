@@ -1,6 +1,7 @@
 // Nói chuyện với bên ngoài: máy chủ, Gemini (nếu người học dán khoá riêng), TikTok, file video, giọng đọc
 import { khoa, moc, hira, tachCau, nhatTu } from './hoc.js';
-export const MC = 'https://hoc-nhat.duongkieu4409.workers.dev';
+// Mở web ở localhost thì dùng máy chủ thử (npx wrangler dev trong may-chu/), không đụng dữ liệu thật
+export const MC = globalThis.location?.hostname === 'localhost' ? 'http://localhost:8787' : 'https://hoc-nhat.duongkieu4409.workers.dev';
 const GEM = ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-3.8-flash'];
 
 export async function goi(duong, tuy) {
@@ -9,6 +10,15 @@ export async function goi(duong, tuy) {
   if (!r.ok || d.loi) throw new Error(d.loi || 'Lỗi ' + r.status);
   return d;
 }
+// Email và mật khẩu chỉ ở trên máy này. Máy chủ nhận mã băm của email và khoá rút từ mật khẩu.
+const hex = (b) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join(''), chuB = (t) => new TextEncoder().encode(t);
+export async function khoaTK(email, mk) {
+  email = 'hoc-nhat:' + email.trim().toLowerCase();
+  const k = await crypto.subtle.importKey('raw', chuB(mk.normalize('NFC')), 'PBKDF2', false, ['deriveBits']);
+  const [e, p] = await Promise.all([crypto.subtle.digest('SHA-256', chuB(email)), crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: chuB(email), iterations: 400000 }, k, 256)]);
+  return { e: hex(e), p: hex(p) };
+}
+export const taiKhoan = (b) => goi('/tk', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) });
 export const khoaGem = () => localStorage.getItem('hn-gemini') || '';
 async function gemini(parts) {
   let loi = '';

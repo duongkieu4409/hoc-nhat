@@ -1,6 +1,7 @@
 // Máy chủ của web Học Tiếng Nhật (Cloudflare Worker, gói miễn phí).
 // /nghia  dịch nghĩa từ và câu      /bai   đọc chữ của một bài báo
 // /kenh   tin mới của các đài Nhật  /nghe  chép lời một file video, âm thanh
+// /tk     tài khoản: tạo, đăng nhập, đổi mật khẩu
 // /so/<mã> sổ học (dấu sao, từ đã xoá, từ của tôi) để dùng chung nhiều máy
 const WEB = ['https://duongkieu4409.github.io', 'http://localhost:8788'];
 const AI_NGAY = 300;   // số lượt AI tối đa một ngày, để không vượt phần miễn phí
@@ -147,6 +148,31 @@ async function so(env, ma, req) {
   return { ok: true };
 }
 
+/* ---------- Tài khoản ---------- */
+// Web gửi lên e = mã băm của email, p = khoá rút từ mật khẩu (PBKDF2 làm ở trình duyệt). Máy chủ không bao giờ thấy email và mật khẩu thật.
+const hex = (b) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join('');
+const bam = async (t) => hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)));
+const maMoi = () => { const c = 'abcdefghijkmnpqrstuvwxyz23456789'; return [...crypto.getRandomValues(new Uint8Array(20))].map((x) => c[x % 32]).join(''); };
+const giong = (a, b) => { let d = a.length ^ b.length; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return d === 0; };
+const SAI = 10; // số lần sai mật khẩu tối đa trong 15 phút
+export async function taiKhoan(env, b) {
+  const H64 = /^[0-9a-f]{64}$/, k = 'tk:' + b.e;
+  if (!H64.test(b.e || '') || !H64.test(b.p || '')) throw new Loi('Email hoặc mật khẩu chưa đúng dạng');
+  const cu = JSON.parse((await env.SO.get(k)) || 'null');
+  const ghi = async (p, ma) => { const s = hex(crypto.getRandomValues(new Uint8Array(16))); await env.SO.put(k, JSON.stringify({ s, h: await bam(s + p), ma })); };
+  if (b.v === 'tao') {
+    if (cu) throw new Loi('Email này đã có tài khoản, bạn chọn Đăng nhập nhé', 409);
+    await dem(env, 'tk', SO_MOI_NGAY, 'Hôm nay đã tạo quá nhiều tài khoản, mai thử lại');
+    const ma = /^[a-z2-9]{20}$/.test(b.ma || '') && (await env.SO.get('so:' + b.ma)) ? b.ma : maMoi();
+    await ghi(b.p, ma); return { ma };
+  }
+  const ks = 'sai:' + b.e, n = +(await env.SO.get(ks)) || 0;
+  if (n >= SAI) throw new Loi('Sai mật khẩu quá nhiều lần, chờ 15 phút rồi thử lại', 429);
+  if (!cu || !giong(cu.h, await bam(cu.s + b.p))) { await env.SO.put(ks, String(n + 1), { expirationTtl: 900 }); throw new Loi('Email hoặc mật khẩu chưa đúng. Nếu chưa có tài khoản, bạn chọn Tạo tài khoản.', 401); }
+  if (b.v === 'doi') { if (!H64.test(b.moi || '')) throw new Loi('Mật khẩu mới chưa đúng dạng'); await ghi(b.moi, cu.ma); }
+  return { ma: cu.ma };
+}
+
 export default {
   async fetch(req, env) {
     const o = req.headers.get('origin') || '', p = new URL(req.url);
@@ -157,6 +183,7 @@ export default {
       if (p.pathname === '/bai') return tra(await bai(p.searchParams.get('u') || ''), o);
       if (p.pathname === '/kenh') return tra(await kenh(p.searchParams.get('k') || ''), o);
       if (p.pathname === '/nghe' && req.method === 'POST') return tra(await nghe(env, req), o);
+      if (p.pathname === '/tk' && req.method === 'POST') return tra(await taiKhoan(env, await req.json()), o);
       if (p.pathname.startsWith('/so/')) return tra(await so(env, p.pathname.slice(4), req), o);
       return tra({ loi: 'Không có đường này' }, o, 404);
     } catch (e) {

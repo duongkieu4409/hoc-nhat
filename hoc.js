@@ -64,7 +64,7 @@ export function gopSo(a, b) {
   const moi = (x, y) => ((y?.t || 0) > (x?.t || 0) ? y : x);
   const pp = { ...a.pp }; for (const k in b.pp || {}) pp[k] = moi(pp[k], b.pp[k]);
   const d = new Map(); [...(a.diem || []), ...(b.diem || [])].forEach((x) => d.set(x.t + x.ten, x));
-  return { v: 1, cd: moi(a.cd, b.cd), sao: so(a.sao, b.sao, Math.abs), xoa: so(a.xoa, b.xoa, Math.abs), kq: so(a.kq, b.kq, (x) => x[1]), toi: so(a.toi, b.toi, (x) => x.t), pp, diem: [...d.values()].sort((x, y) => x.t - y.t).slice(-60) };
+  return { v: 1, cd: moi(a.cd, b.cd), sao: so(a.sao, b.sao, Math.abs), xoa: so(a.xoa, b.xoa, Math.abs), kq: so(a.kq, b.kq, (x) => x[1]), toi: so(a.toi, b.toi, (x) => x.t), cau: so(a.cau, b.cau, (x) => x.t), pp, diem: [...d.values()].sort((x, y) => x.t - y.t).slice(-60) };
 }
 
 /* ---------- Tách từ trong đoạn văn ---------- */

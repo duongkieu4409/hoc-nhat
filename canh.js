@@ -35,5 +35,5 @@ const CANH = {
 };
 export const canh = (k, dung) => { const [troi, hinh, x, r = 272] = CANH[k]; return `<svg viewBox="${dung ? `${x} 20 ${r} 220` : '0 0 800 240'}" preserveAspectRatio="xMidYMax meet" style="background:${troi}" aria-hidden="true">${hinh}</svg>`; };
 // Cảnh của từng màn: [trong thẻ chính, cột bên phải]
-const MANH = { pp: ['chua', 'nui'], ppdoc: ['tau', 'nui'], ppcai: ['vuon', 'chua'], tu: ['nui', 'nui'], cau: ['bien', 'bien'], saotu: ['vuon', 'vuon'], saocau: ['bien', 'vuon'], kt: ['tau', 'chua'], pdf: ['tre', 'tre'], nhap: ['pho', 'nui'], nhieu: ['tau', 'pho'], doan: ['vuon', 'chua'], link: ['tau', 'bien'], toi: ['pho', 'vuon'], kenh: ['bien', 'tau'], caidat: ['tre', 'pho'], daxoa: ['tre', 'tre'], tim: ['nui', 'chua'] };
+const MANH = { pp: ['chua', 'nui'], ppdoc: ['tau', 'nui'], ppcai: ['vuon', 'chua'], tu: ['nui', 'nui'], cau: ['bien', 'bien'], saotu: ['vuon', 'vuon'], saocau: ['bien', 'vuon'], kt: ['tau', 'chua'], pdf: ['tre', 'tre'], nhap: ['pho', 'nui'], nhieu: ['tau', 'pho'], nhapcau: ['bien', 'vuon'], dangnhap: ['chua', 'nui'], doan: ['vuon', 'chua'], link: ['tau', 'bien'], toi: ['pho', 'vuon'], kenh: ['bien', 'tau'], caidat: ['tre', 'pho'], daxoa: ['tre', 'tre'], tim: ['nui', 'chua'] };
 export const canhMan = (m, dung) => canh((MANH[m] || ['nui', 'nui'])[dung ? 1 : 0], dung);

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import * as H from './hoc.js';
-import { linkSach, rutBai, layJson } from './may-chu/index.js';
+import { linkSach, rutBai, layJson, taiKhoan } from './may-chu/index.js';
 const eq = assert.deepEqual, ok = assert.ok;
 
 test('lịch tuần đúng như đã chốt: mới, mới, ôn, mới, mới, ôn, ôn cả 4 bài', () => {
@@ -35,7 +35,7 @@ test('gộp sổ hai máy: lần bấm sau thắng, không mất từ', () => {
 test('gắn furigana', () => { eq(H.gan('見合わせ', 'みあわせ'), '[見合:みあ]わせ'); eq(H.gan('お風呂', 'おふろ'), 'お[風呂:ふろ]'); eq(H.gan('する', 'する'), 'する'); eq(H.moc('[雨:あめ]で'), '雨で'); });
 test('mã file tiếng', () => { eq(H.khoa('意義|いぎ'), '2bff229kh4g'); eq(H.khoa('文化'), '10022u2v46l'); });
 
-const T = JSON.parse(fs.readFileSync('du-lieu/tu.json')), TD = new Map(T.map((x) => [x[0], x])), AM = new Map(fs.readFileSync('du-lieu/trong-am.txt', 'utf8').split('\n').map((l) => l.split('\t')).map((x) => [x[0], x[1]]));
+const T = JSON.parse(fs.readFileSync('du-lieu/tra.json')), TD = new Map(T.map((x) => [x[0], x])), AM = new Map(fs.readFileSync('du-lieu/trong-am.txt', 'utf8').split('\n').map((l) => l.split('\t')).map((x) => [x[0], x[1]]));
 // bản kuromoji cho trình duyệt đọc từ điển bằng XHR, ở đây đọc từ ổ đĩa
 globalThis.XMLHttpRequest = class { open(_, u) { this.u = u; } send() { const b = fs.readFileSync(this.u); this.status = 200; this.response = b.buffer.slice(b.byteOffset, b.byteOffset + b.length); setTimeout(() => this.onload()); } };
 const kuromoji = createRequire(import.meta.url)('./tach/kuromoji.js');
@@ -50,11 +50,20 @@ test('tách từ: đủ từ, đưa về nguyên dạng, bỏ trợ từ và s�
   const b = nhat('来月から電気料金が値上がりします。私は推し活で忙しいですが、至急チケットを予約しました。二時間かかりました。'); console.log(b.join(' '));
   for (const w of ['来月', '電気', '料金', '値上がり', '忙しい', '至急', 'チケット', '予約']) ok(b.includes(w), w);
 });
-test('dữ liệu từ', () => { ok(T.length > 4400); ok(T.every((x) => x[0] && x[1] && x[3])); eq(new Set(T.map((x) => x[0] + '|' + x[1])).size, T.length); });
+test('dữ liệu từ', () => { ok(T.length > 4400); ok(T.every((x) => x[0] && x[1] && x[3] && x.length === 6)); eq(new Set(T.map((x) => x[0] + '|' + x[1])).size, T.length); });
 test('máy chủ: chặn link nội bộ, đọc bài, đọc JSON', () => {
   for (const u of ['http://127.0.0.1/', 'http://localhost/', 'file:///etc/passwd', 'http://[::1]/', 'http://a.local/', 'https://x.com:8080/', 'abc']) assert.throws(() => linkSach(u), u);
   ok(linkSach('https://www.fnn.jp/articles/-/1'));
   const b = rutBai('<title>題 | FNN</title><p>外の文章です、関係ありません。</p><div class="article-body"><p>大阪で新しい水族館がオープンしました。</p><script>x</script><p>朝から多くの人が並びました&amp;。</p></div></article><p>別の記事の文章です、これは要りません。</p>');
   eq(b, { ten: '題', anh: '', chu: '大阪で新しい水族館がオープンしました。\n朝から多くの人が並びました&。' });
   eq(layJson('```json\n{"a":1}\n```'), { a: 1 });
+});
+test('tài khoản: tạo, sai mật khẩu, đổi mật khẩu, khoá khi thử quá nhiều', async () => {
+  const kho = new Map(), env = { SO: { get: async (k) => kho.get(k) ?? null, put: async (k, v) => void kho.set(k, v) } }, e = 'a'.repeat(64), p = 'b'.repeat(64), q = 'c'.repeat(64);
+  const { ma } = await taiKhoan(env, { v: 'tao', e, p }); ok(/^[a-z2-9]{20}$/.test(ma)); ok(!kho.get('tk:' + e).includes(p));
+  eq((await taiKhoan(env, { v: 'vao', e, p })).ma, ma);
+  await assert.rejects(taiKhoan(env, { v: 'tao', e, p: q }), /đã có tài khoản/); await assert.rejects(taiKhoan(env, { v: 'vao', e, p: q }), /chưa đúng/); await assert.rejects(taiKhoan(env, { v: 'vao', e: 'x', p }), /dạng/);
+  eq((await taiKhoan(env, { v: 'doi', e, p, moi: q })).ma, ma); await assert.rejects(taiKhoan(env, { v: 'vao', e, p }), /chưa đúng/); eq((await taiKhoan(env, { v: 'vao', e, p: q })).ma, ma);
+  for (let i = 0; i < 9; i++) await taiKhoan(env, { v: 'vao', e, p }).catch(() => {});
+  await assert.rejects(taiKhoan(env, { v: 'vao', e, p: q }), /quá nhiều lần/);
 });
