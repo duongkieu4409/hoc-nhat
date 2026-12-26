@@ -124,11 +124,11 @@ async function kenh(ds) {
 
 /* ---------- Nghe video ---------- */
 async function nghe(env, req) {
-  const b = new Uint8Array(await req.arrayBuffer());
-  if (b.length < 1000) throw new Loi('File trống');
-  if (b.length > 24e6) throw new Loi('Video quá nặng (tối đa 24 MB, khoảng 3 phút)', 413);
+  // Web gửi sẵn dạng base64 vì gói miễn phí chỉ cho máy chủ rất ít thời gian tính
+  const s = await req.text();
+  if (s.length < 1000) throw new Loi('File trống');
+  if (s.length > 6e6) throw new Loi('Đoạn tiếng quá dài', 413);
   await dem(env, 'ai', AI_NGAY, 'Hôm nay đã dùng hết lượt AI, mai dùng tiếp');
-  let s = ''; for (let i = 0; i < b.length; i += 32766) s += btoa(String.fromCharCode(...b.subarray(i, i + 32766)));
   let r; try { r = await env.AI.run('@cf/openai/whisper-large-v3-turbo', { audio: s, language: 'ja', vad_filter: true }); }
   catch (e) { console.log('nghe', e.message); throw new Loi('Không nghe được file này', 502); }
   return { doan: (r.segments || []).map((x) => ({ s: Math.round(x.start * 10) / 10, t: x.text.trim() })).filter((x) => x.t) };

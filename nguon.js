@@ -4,7 +4,7 @@ export const MC = 'https://hoc-nhat.duongkieu4409.workers.dev';
 const GEM = ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-3.8-flash'];
 
 export async function goi(duong, tuy) {
-  let r; try { r = await fetch(MC + duong, tuy); } catch { throw new Error('Không có mạng hoặc máy chủ đang bận, thử lại sau'); }
+  let r; try { r = await fetch(MC + duong, { signal: AbortSignal.timeout(60000), ...tuy }); } catch { throw new Error('Không có mạng hoặc máy chủ đang bận, thử lại sau'); }
   const d = await r.json().catch(() => ({ loi: 'Máy chủ trả lời lạ (mã ' + r.status + ')' }));
   if (!r.ok || d.loi) throw new Error(d.loi || 'Lỗi ' + r.status);
   return d;
@@ -66,33 +66,42 @@ export const taiTach = () => (tkP ??= new Promise((ok, no) => {
 export const NGUON = [[/^https?:\/\/([\w-]+\.)*tiktok\.com\//, 'TikTok', 'tt'], [/^https?:\/\/(([\w-]+\.)*youtube\.com|youtu\.be)\//, 'YouTube', 'yt'], [/^https?:\/\/(([\w-]+\.)*facebook\.com|fb\.watch)\//, 'Facebook', 'fb'], [/^https?:\/\/([\w-]+\.)*instagram\.com\//, 'Instagram', 'ig'], [/^https?:\/\/[^\s/]+\.[^\s]+/, 'Bài báo', 'bao']];
 export const nguonCua = (u) => { const n = NGUON.find((x) => x[0].test(u.trim())); return n ? { ten: n[1], k: n[2] } : null; };
 export const idYt = (u) => (u.match(/(?:v=|youtu\.be\/|shorts\/|live\/|embed\/)([\w-]{11})/) || [])[1] || '';
-const nghe = async (b) => { const d = await goi('/nghe', { method: 'POST', body: b }); if (!d.doan.length) throw new Error('Không nghe thấy lời nói trong video này'); return d.doan; };
-
-// Rút tiếng thành WAV 16 kHz một kênh, để video dài vẫn gửi được
+// Rút tiếng thành các khúc WAV 16 kHz một kênh, mỗi khúc 90 giây, để máy chủ miễn phí nhận được cả video dài
+const KHUC = 90;
 async function rutTieng(blob) {
   const AC = window.AudioContext || window.webkitAudioContext, c = new AC();
   let a; try { a = await c.decodeAudioData(await blob.arrayBuffer()); } catch { throw new Error('Trình duyệt không đọc được tiếng của file này'); } finally { c.close(); }
   const giay = Math.min(a.duration, 720), o = new OfflineAudioContext(1, Math.ceil(giay * 16000), 16000), s = o.createBufferSource();
-  s.buffer = a; s.connect(o.destination); s.start(); const d = (await o.startRendering()).getChannelData(0), v = new DataView(new ArrayBuffer(44 + d.length * 2));
-  const chu = (i, t) => [...t].forEach((x, k) => v.setUint8(i + k, x.charCodeAt(0)));
+  s.buffer = a; s.connect(o.destination); s.start(); const d = (await o.startRendering()).getChannelData(0), r = [];
+  for (let i = 0; i < d.length; i += KHUC * 16000) r.push(wav(d.subarray(i, i + KHUC * 16000)));
+  return r;
+}
+function wav(d) {
+  const v = new DataView(new ArrayBuffer(44 + d.length * 2)), chu = (i, t) => [...t].forEach((x, k) => v.setUint8(i + k, x.charCodeAt(0)));
   chu(0, 'RIFF'); v.setUint32(4, 36 + d.length * 2, true); chu(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, 16000, true); v.setUint32(28, 32000, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); chu(36, 'data'); v.setUint32(40, d.length * 2, true);
   for (let i = 0; i < d.length; i++) v.setInt16(44 + i * 2, Math.max(-1, Math.min(1, d[i])) * 32767, true);
   return new Blob([v], { type: 'audio/wav' });
 }
+const b64 = (b) => new Promise((ok, no) => { const f = new FileReader(); f.onload = () => ok(f.result.split(',')[1]); f.onerror = no; f.readAsDataURL(b); });
+async function nghe(file) {
+  const k = await rutTieng(file), r = [];
+  for (let i = 0; i < k.length; i++) { const d = await goi('/nghe', { method: 'POST', headers: { 'content-type': 'text/plain' }, body: await b64(k[i]) }); r.push(...d.doan.map((x) => ({ s: x.s + i * KHUC, t: x.t }))); }
+  if (!r.length) throw new Error('Không nghe thấy lời nói trong video này');
+  return r;
+}
 export async function tuFile(f) {
   if (f.size > 400e6) throw new Error('File quá nặng, chọn file dưới 400 MB');
-  const b = f.size > 8e6 ? await rutTieng(f) : f;
-  return { ten: f.name.replace(/\.\w+$/, ''), nguon: 'File của bạn', k: 'file', video: URL.createObjectURL(f), doan: await nghe(b) };
+  return { ten: f.name.replace(/\.\w+$/, ''), nguon: 'File của bạn', k: 'file', video: URL.createObjectURL(f), doan: await nghe(f) };
 }
 export async function tuLink(u) {
   u = u.trim(); const n = nguonCua(u); if (!n) throw new Error('Link chưa đúng. Link cần bắt đầu bằng https://');
   const g = { nguon: n.ten, k: n.k, link: u };
   if (n.k === 'bao') { const b = await goi('/bai?u=' + encodeURIComponent(u)); return { ...g, ten: b.ten || 'Bài báo', chu: b.chu }; }
   if (n.k === 'tt') {
-    const d = await fetch('https://www.tikwm.com/api/?url=' + encodeURIComponent(u)).then((r) => r.json()).catch(() => null);
+    const d = await fetch('https://www.tikwm.com/api/?url=' + encodeURIComponent(u), { signal: AbortSignal.timeout(20000) }).then((r) => r.json()).catch(() => null);
     if (!d?.data?.play) throw new Error('Chưa tải được video TikTok này. Bạn lưu video về máy rồi bấm Chọn file nhé.');
-    const f = await fetch(d.data.play).then((r) => { if (!r.ok) throw 0; return r.blob(); }).catch(() => { throw new Error('Chưa tải được video TikTok này. Bạn lưu video về máy rồi bấm Chọn file nhé.'); });
-    return { ...g, ten: d.data.title || 'Video TikTok', video: URL.createObjectURL(f), doan: await nghe(f.size > 8e6 ? await rutTieng(f) : f) };
+    const f = await fetch(d.data.play, { signal: AbortSignal.timeout(60000) }).then((r) => { if (!r.ok) throw 0; return r.blob(); }).catch(() => { throw new Error('Chưa tải được video TikTok này. Bạn lưu video về máy rồi bấm Chọn file nhé.'); });
+    return { ...g, ten: d.data.title || 'Video TikTok', video: URL.createObjectURL(f), doan: await nghe(f) };
   }
   if (n.k === 'yt') {
     if (!idYt(u)) throw new Error('Link YouTube chưa đúng');
