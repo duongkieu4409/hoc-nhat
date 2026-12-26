@@ -1,5 +1,5 @@
 // Nói chuyện với bên ngoài: máy chủ, Gemini (nếu người học dán khoá riêng), TikTok, file video, giọng đọc
-import { khoa, moc, hira, tachCau, nhatTu } from './hoc.js';
+import { khoa, moc, hira, tachCau, nhatTu, docDan, gan } from './hoc.js';
 // Mở web ở localhost thì dùng máy chủ thử (npx wrangler dev trong may-chu/), không đụng dữ liệu thật
 export const MC = globalThis.location?.hostname === 'localhost' ? 'http://localhost:8787' : 'https://hoc-nhat.duongkieu4409.workers.dev';
 const GEM = ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-3.8-flash'];
@@ -38,7 +38,7 @@ const luuNghia = () => { try { localStorage.setItem('hn-nghia', JSON.stringify(N
 const dangDich = new Set();
 // tu: [{w, c}], cau: [chuỗi]. Gọi xong(lỗi?) sau mỗi lượt
 export async function dich(tu, cau, xong) {
-  tu = tu.filter((x) => !NGHIA.t[x.w] && !dangDich.has('t' + x.w)); cau = [...new Set(cau)].filter((x) => !NGHIA.c[x] && !dangDich.has('c' + x));
+  tu = tu.filter((x) => (!NGHIA.t[x.w] || (x.d && !NGHIA.r[x.w])) && !dangDich.has('t' + x.w)); cau = [...new Set(cau)].filter((x) => !NGHIA.c[x] && !dangDich.has('c' + x));
   tu.forEach((x) => dangDich.add('t' + x.w)); cau.forEach((x) => dangDich.add('c' + x));
   const lo = []; for (let i = 0; i * 18 < tu.length || i * 6 < cau.length; i++) lo.push([tu.slice(i * 18, i * 18 + 18), cau.slice(i * 6, i * 6 + 6)]);
   let loi = ''; const lam = async () => {
@@ -123,8 +123,21 @@ export async function tuLink(u) {
   throw new Error(`${n.ten} không cho web khác đọc video. Bạn lưu video về máy rồi bấm Chọn file nhé.`);
 }
 // Chữ hoặc các đoạn có giờ → câu đã tách từ
-export async function phanTich(b, co, tim) {
+// Chữ người học dán: mục từ có sẵn cách đọc, nghĩa thì giữ nguyên; câu ví dụ của mục chỉ gắn vào mục đó
+function phanTichDan(tk, chu, co, tim, tao) {
+  const muc = (w, r, m) => { const x = tao(w, r, m); return { c: w, ru: x.r ? gan(w, x.r) : w, muc: 1, m: [{ i: 0, n: w.length, x }] }; };
+  const ds = docDan(chu).slice(0, 200).map((d) => {
+    if (d.w) return muc(d.w, d.r, d.m);
+    const r = nhatTu(tk.tokenize(d.c), co, tim); if (d.cv) NGHIA.c[d.c] = d.cv;
+    return r.m.length === 1 && r.m[0].n === d.c.length && r.m[0].x.w === d.c ? muc(d.c, '', d.cv) : { c: d.c, ru: r.c, m: r.m };
+  });
+  luuNghia(); const co2 = new Set(ds.filter((d) => d.muc).map((d) => d.m[0].x.k));
+  ds.forEach((d) => { const m = d.muc ? [] : d.m.filter((t) => co2.has(t.x.k)); if (m.length) d.m = m; });
+  return ds;
+}
+export async function phanTich(b, co, tim, tao) {
   const [tk] = await Promise.all([taiTach(), taiAm()]);
+  if (tao) return phanTichDan(tk, b.chu, co, tim, tao);
   const cau = b.doan ? b.doan.flatMap((d) => tachCau(d.t).map((c) => ({ c, s: d.s }))) : tachCau(b.chu).map((c) => ({ c }));
   return cau.slice(0, 120).map(({ c, s }) => { const r = nhatTu(tk.tokenize(c), co, tim); return { c, ru: r.c, s, m: r.m }; });
 }

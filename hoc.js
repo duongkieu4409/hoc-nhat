@@ -67,8 +67,53 @@ export function gopSo(a, b) {
   return { v: 1, cd: moi(a.cd, b.cd), sao: so(a.sao, b.sao, Math.abs), xoa: so(a.xoa, b.xoa, Math.abs), kq: so(a.kq, b.kq, (x) => x[1]), toi: so(a.toi, b.toi, (x) => x.t), cau: so(a.cau, b.cau, (x) => x.t), pp, diem: [...d.values()].sort((x, y) => x.t - y.t).slice(-60) };
 }
 
+/* ---------- Hiểu chữ người học dán vào ---------- */
+const JP = 'ぁ-んァ-ヶー一-龯々〜～', CO_JP = new RegExp(`[${JP}]`), KANA = /^[ぁ-んァ-ヶー・\s]+$/, CO_LA = /\p{Script=Latin}/u;
+const CUOI_CAU = /(です|ます|ました|ません|でした|ましょう|ください|だった|[ねよか])$|[。！？!?]/;
+// Bỏ cách đọc trong ngoặc sau chữ Hán: 小雨（こさめ）が → 小雨が
+export const boNgoac = (s) => s.replace(/([一-龯々][ぁ-ん]{0,4})\s*[（(【\[［][ぁ-んァ-ヶー・\s]+[）)】\]］]/g, '$1');
+const donNghia = (s) => s.replace(/^[\s:=\-–—→⇒|,;.・*]+|[\s:=\-–—→|,;.*]+$/g, '').replace(/\s+/g, ' ').trim();
+const laHoa = (s) => s === s.toUpperCase();
+// Một mục từ: 小雨（こさめ）: Mưa nhỏ | 小雨 こさめ mưa nhỏ | 小雨 - mưa nhỏ | mưa nhỏ: 小雨 | bảng có | hoặc tab. Trả {w, r, m, con: phần còn lại}
+function mucTu(l) {
+  const o = l.split(/\s*[|\t]\s*/).map((x) => x.trim()).filter(Boolean);
+  if (o.length > 1) {
+    const w = o.find((x) => CO_JP.test(x)); if (!w) return null;
+    const r = o.find((x) => x !== w && KANA.test(x)), m = o.find((x) => x !== w && CO_LA.test(x) && !CO_JP.test(x) && !laHoa(x));
+    return mucTu(`${w}${r ? `（${r}）` : ''}${m ? ': ' + m : ''}`);
+  }
+  let g = l.match(new RegExp(`^([^${JP}（(【\\[]*?\\p{Script=Latin}[^${JP}（(【\\[]*?)\\s*[:=→\\-–—]\\s*([${JP}].*)$`, 'u'));
+  if (g) return /^(ví dụ|vd|ex|câu|từ|nghĩa|mẫu|ngữ pháp|chủ đề|bài|n[1-5])/i.test(g[1].trim()) ? { con: g[2] } : (() => { const x = mucTu(g[2]) || (new RegExp(`^[${JP}]{1,14}$`).test(g[2].trim()) && !CUOI_CAU.test(g[2].trim()) ? { w: g[2].trim(), r: '', m: '' } : null); return x?.w && !x.m ? { ...x, m: donNghia(g[1]) } : null; })();
+  g = l.match(new RegExp(`^([${JP}・]+)(?:[／/、]\\s*[${JP}]+)*\\s*`)); if (!g) return null;
+  const w = g[1].replace(/^[・〜～ー]+|・+$/g, ''); let k = l.slice(g[0].length), r = '', ng = '', b;
+  while ((b = k.match(/^[（(【\[［「〔]([^）)】\]］」〕]*)[）)】\]］」〕]\s*/))) { const t = b[1].split(/[,、;/／\-–:]/).map((x) => x.trim()).find((x) => x && KANA.test(x)); if (t && !r) r = t; else if (CO_LA.test(b[1]) && !CO_JP.test(b[1]) && !laHoa(b[1])) ng ||= b[1]; else if (CO_JP.test(b[1]) && !t) return null; k = k.slice(b[0].length); }
+  if (!r && /[一-龯々]/.test(w) && (b = k.match(/^[\s:=\-–—→]*([ぁ-んァ-ヶー]+)(?=$|[\s:=\-–—→(（])/))) { r = b[1]; k = k.slice(b[0].length); }
+  k = k.replace(/^[\s:=\-–—→]+/, '').replace(/^[a-zāīūēōâîûêô'-]+\s*[:=→–—]\s*(?=\p{L})/u, ''); while ((b = k.match(/^[（(\[]([^）)\]]*)[）)\]]\s*(?=.)/)) && laHoa(b[1])) k = k.slice(b[0].length);
+  const j = k.search(CO_JP), m = donNghia(j < 0 ? k : k.slice(0, j).replace(/(ví dụ|vd|ex)\s*[:.]?\s*$/i, '')), con = j < 0 ? '' : k.slice(j);
+  if (w.length > 14 || CUOI_CAU.test(w) || (con && !m) || (m && (!CO_LA.test(m) || laHoa(m))) || !(m || r || ng)) return null;
+  const pr = r.replace(/[\s・]/g, ''); return { w, r: pr && pr.length <= w.length * 5 + 2 ? pr : '', m: m || donNghia(ng), con };
+}
+// Chữ dán vào → [{w, r, m}] là mục từ có sẵn, {c, cv} là câu (cv: bản dịch dán kèm, nếu có)
+export function docDan(s) {
+  const kq = [], dong = String(s).split(/\n+/).filter((x) => x.trim()), them = (l0, sau = '') => {
+    let l = l0.replace(/\*\*|__|`/g, '').replace(/\u3000/g, ' ').replace(/：/g, ':').trim().replace(/^\|\s*|\s*\|$/g, '');
+    l = l.replace(/^(?:[-+*•・●○■□▪◆◇★☆▶►→✓✔✅☑※#>]\uFE0F?|\p{Extended_Pictographic}\uFE0F?|\(?\d{1,3}\s*[.)、．:]|[①-⑳]|\s)+/u, '').trim(); if (!l) return;
+    const cuoi = kq.at(-1);
+    if (!CO_JP.test(l)) { if (cuoi && !cuoi.nghi && CO_LA.test(l) && !laHoa(l)) { const m = donNghia(l.replace(/^(nghĩa|dịch)\s*:/i, '')); if (cuoi.w && !cuoi.m) cuoi.m = m; else if (cuoi.c && !cuoi.cv) { if (cuoi.c.length <= 14 && !CUOI_CAU.test(cuoi.c) && new RegExp(`^[${JP}]+$`).test(cuoi.c)) kq[kq.length - 1] = { w: cuoi.c, r: '', m }; else cuoi.cv = m; } cuoi.nghi = 1; } return; }
+    if (cuoi && !cuoi.nghi && CO_LA.test(sau) && !CO_JP.test(sau) && KANA.test(l) && !/[。！？]/.test(l) && ((cuoi.w && !cuoi.r && /[一-龯々]/.test(cuoi.w)) || (cuoi.c && /^[一-龯々][一-龯々ぁ-ん]{0,11}$/.test(cuoi.c)))) { const r = l.replace(/[\s・]/g, ''); if (cuoi.w) cuoi.r = r; else kq[kq.length - 1] = { w: cuoi.c, r, m: '' }; return; }
+    const x = mucTu(l); if (x) { if (x.w) kq.push({ w: x.w, r: x.r, m: x.m }); if (x.con) them(x.con); return; }
+    l = boNgoac(l);
+    // câu kèm bản dịch trên cùng một dòng
+    const g = l.match(new RegExp(`^(.*[${JP}][。！？!?」』）)]*)\\s*[:=→\\-–—|(（]*\\s*((?=[^${JP}]*(?:[\\s]|[^\\x00-\\x7F]))\\p{Script=Latin}[^${JP}]*)$`, 'u'));
+    const ds = tachCau(g ? g[1] : l).map((c) => ({ c, cv: '' })); if (g && ds.length) { ds.at(-1).cv = donNghia(g[2].replace(/[)）]\s*$/, '')); if (ds.length > 1) { ds.splice(0, ds.length, { c: g[1].trim(), cv: ds.at(-1).cv }); } }
+    kq.push(...ds);
+  };
+  dong.forEach((d, i) => d.split(new RegExp(`(?<=\\p{Script=Latin}[.,;)]?)[\\s,;]*(?=[${JP}]+\\s*[（(【][ぁ-んァ-ヶー]+[）)】]\\s*[:：=\\-–])`, 'u')).forEach((x) => them(x, dong[i + 1])));
+  return kq.map(({ nghi, ...x }) => x);
+}
+
 /* ---------- Tách từ trong đoạn văn ---------- */
-export const tachCau = (s) => (String(s).match(/[^。！？!?\n]+[。！？!?]*[」』）)]*/g) || []).map((x) => x.trim()).filter((x) => /[ぁ-んァ-ヶ一-龯]/.test(x));
+export const tachCau = (s) => (boNgoac(String(s)).match(/[^。！？!?\n]+[。！？!?]*[」』）)]*/g) || []).map((x) => x.trim()).filter((x) => /[ぁ-んァ-ヶ一-龯]/.test(x));
 const BO = new Set('する ある いる なる できる こと もの ため よう そう とき ところ ほう わけ はず つもり まま 事 物 為 様 時 方 所 居る 有る 成る 為る ない 無い くる 来る いう 言う いく 行く れる られる せる しれる よる ちゃう じゃう みる くださる いただく いかが'.split(' '));
 const HAN = /[一-龯々]/, CHI_HAN = /^[一-龯々]+$/, KATA = /^[ァ-ヶー]+$/;
 // Đuôi chỉ nơi chốn, thời điểm, cách gọi: không ghép vào từ (会社側 → 会社)
@@ -116,7 +161,7 @@ export function nhatTu(toks, co, tim) {
     if (!hit) {
       const t = toks[i], w = goc(t), l = t.pos_detail_1;
       const ok = ((t.pos === '名詞' && !['数', '代名詞', '非自立', '接尾', '特殊'].includes(l) && (l !== '固有名詞' || co(w, true))) || (['動詞', '形容詞'].includes(t.pos) && l === '自立') || ['副詞', '連体詞', '接続詞'].includes(t.pos))
-        && !BO.has(w) && (HAN.test(w) || (/^[ぁ-んァ-ヶー]+$/.test(w) && w.length > 1)) && !(t.pos === '連体詞' && !HAN.test(w)) && !(t.pos === '接続詞' && w.length < 3);
+        && !BO.has(w) && (HAN.test(w) || (/^[ぁ-んァ-ヶー]+$/.test(w) && w.length > 1)) && !(t.pos === '連体詞' && !HAN.test(w)) && !(t.pos === '接続詞' && w.length < 3) && !(/^[ぁ-ん]{1,2}$/.test(w) && !co(w, true));
       if (ok) hit = { n: 1, w, r: doc(t), y: w === t.surface_form };
     }
     if (hit) { const cu = i; i += hit.n; m.push({ i: vt[cu], n: (vt[i] ?? p) - vt[cu], x: tim(hit.w, hit.r, !!hit.y) }); } else i++;
@@ -128,6 +173,6 @@ export const ruCau = (d) => d.m.reduce((s, t) => (t.x.moi && t.x.r && !s.include
 // Gộp từ trùng, nhớ từ nằm ở câu nào
 export function gopTu(ds) {
   const co = new Map();
-  ds.forEach((d, k) => d.m.forEach((t) => { const y = co.get(t.x.k); if (!y) co.set(t.x.k, { x: t.x, k: [k] }); else if (!y.k.includes(k)) y.k.push(k); }));
+  ds.forEach((d, k) => d.m.forEach((t) => { const y = co.get(t.x.k); if (!y) co.set(t.x.k, { x: t.x, k: [k] }); else { if (d.muc && !ds[y.k[0]].muc) y.x = t.x; if (!y.k.includes(k)) y.k.push(k); } }));
   return [...co.values()];
 }

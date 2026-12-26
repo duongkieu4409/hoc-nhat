@@ -51,7 +51,7 @@ test('tách từ: đủ từ, đưa về nguyên dạng, bỏ trợ từ và s�
   for (const w of ['来月', '電気', '料金', '値上がり', '忙しい', '至急', 'チケット', '予約']) ok(b.includes(w), w);
 });
 test('tách từ: từ mới và từ ghép giữ nguyên cả từ', () => {
-  const co = { '婚活してる女の子が': '婚活 女の子', '就活で忙しい大学生が推し活もする': '就活 忙しい 大学生 推し活', '終活や妊活、朝活、腸活': '終活 妊活 朝活 腸活', 'コスパのいい居酒屋で飲み会をした': 'コスパ いい 居酒屋 飲み会', '既読スルーされた': '既読 スルー', '闇バイトの感染者数と利用客': '闇バイト 感染者数 利用客', '三人の人が会社側に水を出した': '人 会社 水 出す', '首都高速で飲酒運転': '首都 高速 飲酒 運転' };
+  const co = { '婚活してる女の子が': '婚活 女の子', '就活で忙しい大学生が推し活もする': '就活 忙しい 大学生 推し活', '終活や妊活、朝活、腸活': '終活 妊活 朝活 腸活', 'コスパのいい居酒屋で飲み会をした': 'コスパ 居酒屋 飲み会', '既読スルーされた': '既読 スルー', '闇バイトの感染者数と利用客': '闇バイト 感染者数 利用客', '三人の人が会社側に水を出した': '人 会社 水 出す', '首都高速で飲酒運転': '首都 高速 飲酒 運転' };
   for (const c in co) eq(nhat(c).join(' '), co[c]);
   const d = H.nhatTu(tk.tokenize('既読スルーされた'), () => false, (w, r) => ({ w, r: 'きどく', moi: w === '既読' })); eq(d.c, '既読スルーされた'); eq(H.ruCau({ ru: d.c, m: d.m }), '[既読:きどく]スルーされた');
 });
@@ -71,4 +71,17 @@ test('tài khoản: tạo, sai mật khẩu, đổi mật khẩu, khoá khi th�
   eq((await taiKhoan(env, { v: 'doi', e, p, moi: q })).ma, ma); await assert.rejects(taiKhoan(env, { v: 'vao', e, p }), /chưa đúng/); eq((await taiKhoan(env, { v: 'vao', e, p: q })).ma, ma);
   for (let i = 0; i < 9; i++) await taiKhoan(env, { v: 'vao', e, p }).catch(() => {});
   await assert.rejects(taiKhoan(env, { v: 'vao', e, p: q }), /quá nhiều lần/);
+});
+test('dán danh sách từ: đủ kiểu viết', () => {
+  const m = (s) => H.docDan(s).map((x) => (x.w ? `${x.w}/${x.r}/${x.m}` : `C:${x.c}/${x.cv}`));
+  const a = ['小雨/こさめ/Mưa nhỏ'];
+  for (const s of ['小雨（こさめ）: Mưa nhỏ', '小雨（こさめ）：Mưa nhỏ', '小雨(こさめ) - Mưa nhỏ', '1. 小雨【こさめ】 Mưa nhỏ.', '• **小雨** （こさめ）→ Mưa nhỏ', '小雨 こさめ Mưa nhỏ', '小雨 - こさめ - Mưa nhỏ', '小雨\tこさめ\tMưa nhỏ', '| 小雨 | こさめ | Mưa nhỏ |', '小雨 | Mưa nhỏ | こさめ', '小雨 [TIỂU VŨ] こさめ: Mưa nhỏ', '小雨（こさめ - kosame）: Mưa nhỏ', '小雨 (こさめ) kosame: Mưa nhỏ', '小雨\nこさめ\nMưa nhỏ', 'Mưa nhỏ: 小雨（こさめ）', '🌧️ 小雨（こさめ）: Mưa nhỏ', '① 小雨（こさめ）＝ Mưa nhỏ'.replace('＝', '=')]) eq(m(s), a, s);
+  eq(m('小雨: Mưa nhỏ\n大雨 mưa lớn'), ['小雨//Mưa nhỏ', '大雨//mưa lớn']);
+  eq(m('Các loại mưa\n小雨（こさめ）: Mưa nhỏ, lất phất\n豪雨（ごうう）: Mưa dữ dội\n\n土砂降り（どしゃぶり）: Mưa như trút'), ['小雨/こさめ/Mưa nhỏ, lất phất', '豪雨/ごうう/Mưa dữ dội', '土砂降り/どしゃぶり/Mưa như trút']);
+  eq(m('小雨（こさめ）: Mưa nhỏ, 大雨（おおあめ）: Mưa lớn'), ['小雨/こさめ/Mưa nhỏ', '大雨/おおあめ/Mưa lớn']);
+  eq(m('小雨（こさめ）: Mưa nhỏ. Ví dụ: 小雨が降っています。'), ['小雨/こさめ/Mưa nhỏ', 'C:小雨が降っています。/']);
+  eq(m('雨が降っています。(Trời đang mưa)'), ['C:雨が降っています。/Trời đang mưa']); eq(m('雨（あめ）が降っています。\nTrời đang mưa.'), ['C:雨が降っています。/Trời đang mưa']);
+  eq(m('Ví dụ: 雨が降っています。'), ['C:雨が降っています。/']); eq(m('雨が降る（あめがふる）: trời mưa'), ['雨が降る/あめがふる/trời mưa']);
+  eq(m('今日はSNSで話題のPayPayを使いました。明日も使います。'), ['C:今日はSNSで話題のPayPayを使いました。/', 'C:明日も使います。/']);
+  eq(m('向井圭斗さん（27）は射楯兵主（いたてつわものぬし）神社へ行った。'), ['C:向井圭斗さん（27）は射楯兵主神社へ行った。/']);
 });
