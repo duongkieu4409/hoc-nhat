@@ -1,0 +1,167 @@
+// Máy chủ của web Học Nhật Mỗi Ngày (Cloudflare Worker, gói miễn phí).
+// /nghia  dịch nghĩa từ và câu      /bai   đọc chữ của một bài báo
+// /kenh   tin mới của các đài Nhật  /nghe  chép lời một file video, âm thanh
+// /so/<mã> sổ học (dấu sao, từ đã xoá, từ của tôi) để dùng chung nhiều máy
+const WEB = ['https://duongkieu4409.github.io', 'http://localhost:8788'];
+const AI_NGAY = 300;   // số lượt AI tối đa một ngày, để không vượt phần miễn phí
+const SO_MOI_NGAY = 20; // số sổ mới tối đa một ngày
+const UA = 'Mozilla/5.0 (compatible; hoc-nhat/1.0)';
+const DICH = ['@cf/aisingapore/gemma-sea-lion-v4-27b-it', '@cf/meta/llama-3.3-70b-instruct-fp8-fast'];
+
+const dau = (o) => ({ 'access-control-allow-origin': WEB.includes(o) ? o : WEB[0], 'access-control-allow-headers': 'content-type', 'access-control-allow-methods': 'GET,POST,PUT', vary: 'origin' });
+const tra = (d, o, st = 200) => new Response(JSON.stringify(d), { status: st, headers: { 'content-type': 'application/json; charset=utf-8', ...dau(o) } });
+class Loi extends Error { constructor(m, st = 400) { super(m); this.st = st; } }
+
+async function dem(env, ten, toiDa, loi) {
+  const k = `dem:${ten}:${new Date().toISOString().slice(0, 10)}`;
+  const n = +(await env.SO.get(k)) || 0;
+  if (n >= toiDa) throw new Loi(loi, 429);
+  await env.SO.put(k, String(n + 1), { expirationTtl: 172800 });
+}
+
+/* ---------- Dịch nghĩa ---------- */
+export function layJson(s) {
+  s = String(s || ''); const a = s.indexOf('{'), b = s.lastIndexOf('}');
+  if (a < 0 || b < a) throw new Error('khong co JSON');
+  return JSON.parse(s.slice(a, b + 1));
+}
+async function nghia(env, b) {
+  const tu = (Array.isArray(b.tu) ? b.tu : []).slice(0, 25).map((x) => ({ w: String(x.w || '').slice(0, 30), c: String(x.c || '').slice(0, 160) })).filter((x) => x.w);
+  const cau = (Array.isArray(b.cau) ? b.cau : []).slice(0, 12).map((x) => String(x).slice(0, 300));
+  if (!tu.length && !cau.length) return { tu: [], cau: [] };
+  await dem(env, 'ai', AI_NGAY, 'Hôm nay đã dùng hết lượt AI, mai dùng tiếp');
+  const hoi = `Người học là người Việt, trình độ N2. Làm 2 việc với dữ liệu dưới đây.
+1. "tu": với mỗi từ, viết nghĩa tiếng Việt ngắn gọn, tự nhiên (1 đến 3 nghĩa, cách nhau dấu phẩy), nghĩa hợp với câu chứa từ đứng trước. Không giải thích, không thêm tiếng Anh.
+2. "cau": dịch mỗi câu sang tiếng Việt tự nhiên, đủ ý.
+Giữ đúng thứ tự và đủ số lượng: ${tu.length} từ, ${cau.length} câu.
+Chỉ trả JSON: {"tu":[{"w":"từ gốc","m":"nghĩa"}],"cau":["bản dịch"]}
+
+${JSON.stringify({ tu: tu.map((x) => (x.c ? { w: x.w, cau: x.c } : { w: x.w })), cau })}`;
+  let loi = '';
+  for (const m of DICH) {
+    try {
+      const r = await env.AI.run(m, { messages: [{ role: 'user', content: hoi }], max_tokens: 3000, temperature: 0.1 });
+      const d = layJson(r.response ?? r.choices?.[0]?.message?.content);
+      const n = new Map((d.tu || []).map((x) => [x.w, String(x.m || '')]));
+      return { tu: tu.map((x, i) => ({ w: x.w, m: (n.get(x.w) || '').slice(0, 120) })), cau: cau.map((_, i) => String(d.cau?.[i] || '').slice(0, 600)) };
+    } catch (e) { loi = e.message; }
+  }
+  console.log('nghia', loi);
+  throw new Loi('AI chưa trả lời được, thử lại sau ít phút', 502);
+}
+
+/* ---------- Bài báo ---------- */
+export function linkSach(u) {
+  let x; try { x = new URL(u); } catch { throw new Loi('Link chưa đúng'); }
+  if (!/^https?:$/.test(x.protocol) || x.port || x.username || !x.hostname.includes('.') || /^[\d.]+$|:|\.(local|internal|localhost)$/i.test(x.hostname)) throw new Loi('Link chưa đúng');
+  return x;
+}
+const KT = { amp: '&', lt: '<', gt: '>', quot: '"', nbsp: ' ', apos: "'" };
+const giai = (s) => s.replace(/&(#x?[\da-f]+|\w+);/gi, (a, k) => (k[0] === '#' ? String.fromCodePoint(/x/i.test(k[1]) ? parseInt(k.slice(2), 16) : +k.slice(1)) : KT[k] ?? a));
+const chuThuong = (h) => giai(h.replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, '')).replace(/[ \t　]+/g, ' ').trim();
+const BO = /無断転載|著作権|Copyright|JavaScript|Cookie|利用規約|会員登録|続きを読む/i;
+export function rutBai(h) {
+  const ten = giai((h.match(/<meta[^>]+property="og:title"[^>]+content="([^"]*)"/i) || h.match(/<title[^>]*>([^<]*)/i) || [, ''])[1]).split(/\s*[|｜]\s*/)[0].trim();
+  const anh = (h.match(/<meta[^>]+property="og:image"[^>]+content="([^"]*)"/i) || [, ''])[1];
+  h = h.replace(/<!--[\s\S]*?-->/g, '').replace(/<(script|style|noscript|svg|nav|footer|aside|figure|header|form)\b[\s\S]*?<\/\1>/gi, '');
+  // Lấy từ chỗ bắt đầu thân bài nếu trang có đánh dấu, để tránh chữ của bài khác
+  const d = h.search(/<(div|section|article)[^>]*(class|id|itemprop)="[^"]*(article[-_]?body|articleBody|entry-content|post-content|news[-_]?text|body-text|articleDetail-content)/i);
+  if (d > 0) h = h.slice(d);
+  const cat = h.search(/<\/article>/i); if (cat > 300) h = h.slice(0, cat);
+  const cauOk = (x) => /[ぁ-ん]/.test(x) && x.length > 8 && !BO.test(x);
+  let p = [...h.matchAll(/<p\b[^>]*>([\s\S]*?)<\/p>/gi)].map((x) => chuThuong(x[1])).filter(cauOk);
+  if (p.join('').length < 80) p = chuThuong(h.replace(/<\/(div|li|h\d|section|p)>/gi, '\n')).split('\n').map((x) => x.trim()).filter((x) => cauOk(x) && /[。！？]/.test(x));
+  return { ten, anh: /^https:/.test(anh) ? anh : '', chu: [...new Set(p)].join('\n').slice(0, 6000) };
+}
+async function taiChu(u, giay = 1800) {
+  const r = await fetch(u, { headers: { 'user-agent': UA, 'accept-language': 'ja' }, cf: { cacheTtl: giay, cacheEverything: true }, signal: AbortSignal.timeout(15000) });
+  if (!r.ok) throw new Loi(`Trang báo không cho đọc (mã ${r.status})`, 502);
+  if (!/html|xml/.test(r.headers.get('content-type') || '')) throw new Loi('Link này không phải bài viết');
+  return (await r.text()).slice(0, 3e6);
+}
+async function bai(u) {
+  const x = linkSach(u); let h = await taiChu(x.href);
+  const t = h.match(/href="([^"]+)"[^>]*>\s*続きを読む/);
+  if (t) { const y = new URL(giai(t[1]), x); if (y.hostname === x.hostname) h = await taiChu(y.href).catch(() => h); }
+  const b = rutBai(h);
+  if (b.chu.length < 30) throw new Loi('Không đọc được chữ trong bài này. Bài có thể cần đăng nhập hoặc trả phí. Bạn chép chữ rồi dán vào Đoạn văn nhé.', 422);
+  return { ...b, link: x.href };
+}
+
+/* ---------- Kênh truyền hình Nhật ---------- */
+export const docTin = (h, goc, re) => {
+  const co = new Map();
+  for (const m of h.matchAll(/<a\b[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/gi)) {
+    if (!re.test(m[1])) continue;
+    const link = new URL(giai(m[1]), goc); link.search = '';
+    const td = (m[2].match(/<h\d[^>]*>([\s\S]*?)<\/h\d>/i) || [])[1];
+    const ten = chuThuong(td || m[2].replace(/<(time|span|small)\b[\s\S]*?<\/\1>/gi, '')).split('\n').map((x) => x.trim()).sort((a, b) => b.length - a.length)[0] || '';
+    const cu = co.get(link.href);
+    if (ten.length > 9 && /[ぁ-ん]/.test(ten) && !/ライブ|LIVE/i.test(ten) && (!cu || ten.length > cu.ten.length)) co.set(link.href, { ten: ten.slice(0, 90), link: link.href, gio: (m[2].match(/datetime="([^"]+)"/) || [])[1] || '' });
+  }
+  return [...co.values()].slice(0, 12);
+};
+const YT = (user) => async () => {
+  const h = await taiChu('https://www.youtube.com/feeds/videos.xml?user=' + user, 900);
+  return [...h.matchAll(/<entry>([\s\S]*?)<\/entry>/g)].map(([, e]) => {
+    const g = (t) => giai((e.match(new RegExp(`<${t}[^>]*>([\\s\\S]*?)</${t}>`)) || [, ''])[1]);
+    const chu = g('media:description').split('\n').map((x) => x.replace(/^[　 ]+/, '')).filter((x) => /[ぁ-ん].*。/.test(x) && !/https?:|チャンネル登録|^[（(「]/.test(x)).join('\n');
+    return { ten: g('title').replace(/\s*[(（]\d{4}年[\s\S]*$/, '').slice(0, 90), link: 'https://www.youtube.com/watch?v=' + g('yt:videoId'), yt: g('yt:videoId'), gio: g('published'), chu: chu.slice(0, 4000) };
+  }).filter((x) => x.chu.length > 40 && !/ライブ|LIVE/i.test(x.ten)).slice(0, 12);
+};
+const HTML = (u, re) => async () => docTin(await taiChu(u, 900), u, re);
+const KENH = {
+  ann: YT('ANNnewsCH'),
+  tbs: HTML('https://newsdig.tbs.co.jp/list/latest', /^(https:\/\/newsdig\.tbs\.co\.jp)?\/articles\/-\/\d+/),
+  fnn: HTML('https://www.fnn.jp/', /^(https:\/\/www\.fnn\.jp)?\/articles\/-\/\d+/),
+  ntv: HTML('https://news.ntv.co.jp/', /^(https:\/\/news\.ntv\.co\.jp)?\/category\/[a-z]+\/[0-9a-f]{20,}/),
+};
+async function kenh(ds) {
+  const k = [...new Set(ds.split(','))].filter((x) => Object.hasOwn(KENH, x));
+  const r = await Promise.allSettled(k.map((x) => KENH[x]()));
+  return Object.fromEntries(k.map((x, i) => [x, r[i].status === 'fulfilled' ? r[i].value : []]));
+}
+
+/* ---------- Nghe video ---------- */
+async function nghe(env, req) {
+  const b = new Uint8Array(await req.arrayBuffer());
+  if (b.length < 1000) throw new Loi('File trống');
+  if (b.length > 24e6) throw new Loi('Video quá nặng (tối đa 24 MB, khoảng 3 phút)', 413);
+  await dem(env, 'ai', AI_NGAY, 'Hôm nay đã dùng hết lượt AI, mai dùng tiếp');
+  let s = ''; for (let i = 0; i < b.length; i += 32766) s += btoa(String.fromCharCode(...b.subarray(i, i + 32766)));
+  let r; try { r = await env.AI.run('@cf/openai/whisper-large-v3-turbo', { audio: s, language: 'ja', vad_filter: true }); }
+  catch (e) { console.log('nghe', e.message); throw new Loi('Không nghe được file này', 502); }
+  return { doan: (r.segments || []).map((x) => ({ s: Math.round(x.start * 10) / 10, t: x.text.trim() })).filter((x) => x.t) };
+}
+
+/* ---------- Sổ học ---------- */
+async function so(env, ma, req) {
+  if (!/^[a-z2-9]{20}$/.test(ma)) throw new Loi('Mã sổ chưa đúng');
+  const k = 'so:' + ma, cu = await env.SO.get(k);
+  if (req.method === 'GET') { if (!cu) throw new Loi('Không có sổ với mã này', 404); return JSON.parse(cu); }
+  const t = await req.text();
+  if (t.length > 2e6) throw new Loi('Sổ quá lớn', 413);
+  const d = JSON.parse(t); if (!d || d.v !== 1) throw new Loi('Sổ chưa đúng dạng');
+  if (!cu) await dem(env, 'so', SO_MOI_NGAY, 'Hôm nay đã tạo quá nhiều sổ mới');
+  if (cu !== t) await env.SO.put(k, t);
+  return { ok: true };
+}
+
+export default {
+  async fetch(req, env) {
+    const o = req.headers.get('origin') || '', p = new URL(req.url);
+    if (req.method === 'OPTIONS') return new Response(null, { headers: dau(o) });
+    if (!WEB.includes(o)) return tra({ loi: 'Chỉ dùng từ web Học Nhật' }, o, 403);
+    try {
+      if (p.pathname === '/nghia' && req.method === 'POST') return tra(await nghia(env, await req.json()), o);
+      if (p.pathname === '/bai') return tra(await bai(p.searchParams.get('u') || ''), o);
+      if (p.pathname === '/kenh') return tra(await kenh(p.searchParams.get('k') || ''), o);
+      if (p.pathname === '/nghe' && req.method === 'POST') return tra(await nghe(env, req), o);
+      if (p.pathname.startsWith('/so/')) return tra(await so(env, p.pathname.slice(4), req), o);
+      return tra({ loi: 'Không có đường này' }, o, 404);
+    } catch (e) {
+      if (!(e instanceof Loi)) console.log(e.stack);
+      return tra({ loi: e instanceof Loi ? e.message : 'Máy chủ gặp lỗi, thử lại sau' }, o, e.st || 500);
+    }
+  },
+};

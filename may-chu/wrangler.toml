@@ -1,0 +1,13 @@
+name = "hoc-nhat"
+main = "index.js"
+compatibility_date = "2026-12-01"
+
+[ai]
+binding = "AI"
+
+[[kv_namespaces]]
+binding = "SO"
+id = "bed95ecc9e724b38b218bcae6f33c27e"
+
+[observability]
+enabled = true

@@ -1,0 +1,50 @@
+# Tạo file tiếng còn thiếu. Tự chạy khi du-lieu/tu.json đổi, hoặc bấm Run workflow.
+name: Tao giong doc
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [du-lieu/tu.json]
+permissions:
+  contents: write
+concurrency: { group: tao-am }
+jobs:
+  doc:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix: { p: [0,1,2,3,4,5,6,7] }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.11' }
+      - run: pip install -q edge-tts pyopenjtalk-plus praat-parselmouth numpy && (which ffmpeg || (sudo apt-get update -q && sudo apt-get install -qy ffmpeg))
+      - run: touch /tmp/moc && sleep 1 && python scripts/tao-am.py ${{ matrix.p }} 8
+      - run: mkdir -p ra && find am -name '*.mp3' -newer /tmp/moc | tar cf ra/am.tar -T - && cp bao/*.json ra/
+      - uses: actions/upload-artifact@v4
+        with: { name: 'am-${{ matrix.p }}', path: ra, retention-days: 3 }
+  gop:
+    needs: doc
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: /tmp/ra }
+      - run: |
+          for d in /tmp/ra/*; do tar xf $d/am.tar || true; done
+          python3 - <<'P'
+          import glob, json
+          r = {'dat': 0, 'lech': [], 'loi': []}
+          for f in glob.glob('/tmp/ra/*/*.json'):
+              d = json.load(open(f)); r['dat'] += d['dat']; r['lech'] += d['lech']; r['loi'] += d['loi']
+          json.dump(r, open('scripts/bao-am.json', 'w'), ensure_ascii=False)
+          print(r['dat'], len(r['lech']), len(r['loi']))
+          P
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add am scripts/bao-am.json
+          git diff --cached --quiet && exit 0
+          git commit -qm "Them giong doc"
+          for i in 1 2 3; do git push -q origin HEAD:main && break; git pull -q --rebase origin main; done
