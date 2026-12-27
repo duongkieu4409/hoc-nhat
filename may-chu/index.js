@@ -1,8 +1,10 @@
 // Máy chủ của web Học Tiếng Nhật (Cloudflare Worker, gói miễn phí).
+// /vidu   5 câu giao tiếp hằng ngày có dùng một từ
 // /nghia  dịch nghĩa từ và câu      /bai   đọc chữ của một bài báo
 // /kenh   tin mới của các đài Nhật  /nghe  chép lời một file video, âm thanh
 // /tk     tài khoản: tạo, đăng nhập, đổi mật khẩu
 // /so/<mã> sổ học (dấu sao, từ đã xoá, từ của tôi) để dùng chung nhiều máy
+import { goc } from '../hoc.js';
 const WEB = ['https://duongkieu4409.github.io', 'http://localhost:8788'];
 const AI_NGAY = 300;   // số lượt AI tối đa một ngày, để không vượt phần miễn phí
 const SO_MOI_NGAY = 20; // số sổ mới tối đa một ngày
@@ -49,6 +51,47 @@ ${JSON.stringify({ tu: tu.map((x) => ({ w: x.w, ...(x.c && { cau: x.c }), ...(x.
   }
   console.log('nghia', loi);
   throw new Loi('AI chưa trả lời được, thử lại sau ít phút', 502);
+}
+
+/* ---------- 5 câu ví dụ ---------- */
+export const hoiViDu = (w, r, m) => `Bạn là người Nhật bản xứ dạy tiếng Nhật cho người Việt. Viết 8 câu ví dụ có dùng từ 「${w}」${r && r !== w ? `（đọc là ${r}）` : ''}${m ? `, nghĩa: ${m}` : ''}.
+- Đây là câu người Nhật thật sự nói với nhau hằng ngày: với bạn bè, gia đình, đồng nghiệp, ở cửa hàng, khi nhắn tin. Không dùng văn viết, văn báo chí, câu kiểu sách giáo khoa.
+- 8 câu ở 8 tình huống khác nhau. 5 câu nói thân mật (thể thường), 3 câu lịch sự vừa phải (です, ます) với đồng nghiệp hoặc nhân viên cửa hàng, không dùng kính ngữ nặng. Có câu hỏi, có câu trả lời hoặc cảm thán.
+- Câu ngắn như lời nói miệng: mỗi câu 8 đến 25 chữ Nhật, không quá 25 chữ. Đúng ngữ pháp, từ đi kèm tự nhiên. Từ 「${w}」 phải có trong câu và viết đúng chữ như vậy, được chia động từ, tính từ.
+${r || m ? `- Mọi câu chỉ dùng 「${w}」 theo đúng cách đọc${r ? ` ${r}` : ''} và nghĩa đã cho. Chữ này có cách đọc hay nghĩa khác thì không được dùng.\n` : ''}- "v": bản dịch tiếng Việt tự nhiên như người Việt nói, đúng ý câu.
+Chỉ trả JSON: {"cau":[{"c":"câu tiếng Nhật","v":"bản dịch"}]}`;
+const hoiSoat = (w, r, m, ds) => `あなたは日本語の校閲者です。「${w}」${r && r !== w ? `（読み: ${r}）` : ''}${m ? `（ベトナム語の意味: ${m}）` : ''}を使った例文を、日本人の日常会話として審査してください。
+×にする条件: 文法の間違い、意味が通らない、語の組み合わせや活用が不自然、日本人が実際には言わない、「${w}」が上の読みや意味と違う使い方、ベトナム語訳が文の意味と合わない。
+${ds.map((x, i) => `${i + 1}. ${x.c} ＝ ${x.v}`).join('\n')}
+JSONだけ返す: {"kq":[{"i":1,"ok":true,"ly":"短い理由"}]}`;
+// Bỏ dấu ngoặc bao cả câu và ghi chú trong ngoặc mà AI hay thêm
+const donCau = (s) => { s = String(s || '').trim().replace(/['",、\s]+$/, '').replace(/^["'“]+|["”]+$/g, '').trim(); if (/^「/.test(s) && (!s.includes('」') || s.indexOf('」') === s.length - 1)) s = s.replace(/^「|」$/g, ''); return s.trim(); };
+// 3 câu thân mật, 2 câu lịch sự; thiếu loại nào thì lấy loại kia
+export function chon5(ds) { const ls = ds.filter((x) => /(です|ます|ました|ません|ましょう|でした|ください)/.test(x.c)), tm = ds.filter((x) => !ls.includes(x)), n = Math.min(ls.length, Math.max(2, 5 - tm.length)); return [...tm.slice(0, 5 - n), ...ls.slice(0, n)]; }
+export function locViDu(d, w) {
+  const co = new Set(), g = goc(w);
+  return (Array.isArray(d?.cau) ? d.cau : []).map((x) => ({ c: donCau(x?.c).replaceAll(`「${w}」`, w).replace(/[（(][ぁ-んー]+[）)]/g, '').slice(0, 60), v: donCau(donCau(x?.v).replace(/\s*\([^)]*\)\s*$/, '')).slice(0, 200) }))
+    .filter((x) => x.c.includes(g) && /[ぁ-ん]/.test(x.c) && x.v && !/[ぁ-ん]/.test(x.v) && !co.has(x.c) && co.add(x.c));
+}
+async function viDu(env, b) {
+  const w = String(b.w || '').trim().slice(0, 30), r = String(b.r || '').trim().slice(0, 40), m = String(b.m || '').trim().slice(0, 120);
+  if (!/[ぁ-んァ-ヶ一-龯々]/.test(w)) throw new Loi('Chưa có từ để viết câu');
+  const k = 'vd:' + [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode([w, r, m].join('|'))))].slice(0, 16).map((x) => x.toString(16).padStart(2, '0')).join('');
+  const cu = await env.SO.get(k, 'json'); if (cu) return { cau: cu };
+  const hoi = async (md, p, t) => { await dem(env, 'ai', AI_NGAY, 'Hôm nay đã dùng hết lượt AI, mai xem câu ví dụ tiếp'); const x = await env.AI.run(md, { messages: [{ role: 'user', content: p }], max_tokens: 1800, temperature: t }); return layJson(x.response ?? x.choices?.[0]?.message?.content); };
+  // Viết 8 câu, cho AI soát như người Nhật, giữ 5 câu đạt. Thiếu thì viết thêm một lượt.
+  let dat = [], chua = [], het = null;
+  for (const md of [DICH[0], DICH[0], DICH[1]]) {
+    try {
+      const co = new Set([...dat, ...chua].map((x) => x.c)), moi = locViDu(await hoi(md, hoiViDu(w, r, m), dat.length ? 0.7 : 0.3), w).filter((x) => !co.has(x.c)); if (!moi.length) continue;
+      let ok; try { ok = new Set(((await hoi(DICH[0], hoiSoat(w, r, m, moi), 0)).kq || []).filter((x) => x.ok === true).map((x) => +x.i)); } catch (e) { if (e instanceof Loi) throw e; chua.push(...moi); continue; }
+      dat.push(...moi.filter((_, i) => ok.has(i + 1))); if (dat.length >= 5) break;
+    } catch (e) { if (e instanceof Loi) { het = e; break; } console.log('vidu', md, e.message); }
+  }
+  dat = chon5(dat);
+  if (dat.length === 5) { await env.SO.put(k, JSON.stringify(dat), { expirationTtl: 31536000 }); return { cau: dat }; }
+  if (!dat.length && !chua.length) throw het || new Loi('AI chưa viết được câu ví dụ, thử lại sau ít phút', 502);
+  return { cau: [...dat, ...chua].slice(0, 5), tam: 1 }; // chưa đủ 5 câu đã soát thì không lưu lại
 }
 
 /* ---------- Bài báo ---------- */
@@ -180,6 +223,7 @@ export default {
     if (!WEB.includes(o)) return tra({ loi: 'Chỉ dùng từ web Học Tiếng Nhật' }, o, 403);
     try {
       if (p.pathname === '/nghia' && req.method === 'POST') return tra(await nghia(env, await req.json()), o);
+      if (p.pathname === '/vidu' && req.method === 'POST') return tra(await viDu(env, await req.json()), o);
       if (p.pathname === '/bai') return tra(await bai(p.searchParams.get('u') || ''), o);
       if (p.pathname === '/kenh') return tra(await kenh(p.searchParams.get('k') || ''), o);
       if (p.pathname === '/nghe' && req.method === 'POST') return tra(await nghe(env, req), o);

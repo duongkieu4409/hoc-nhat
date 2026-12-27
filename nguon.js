@@ -60,6 +60,18 @@ export async function dich(tu, cau, xong) {
   await Promise.all([lam(), lam(), lam()]);
 }
 
+// 5 câu giao tiếp hằng ngày có dùng từ; nhớ trên máy 300 từ gần nhất
+let VD; try { VD = new Map(JSON.parse(localStorage.getItem('hn-vidu') || '[]')); } catch { VD = new Map(); }
+const dangVD = new Map();
+export function viDu(w, r, m) {
+  const k = [w, r, m].join('|'); if (VD.has(k)) return Promise.resolve(VD.get(k)); if (dangVD.has(k)) return dangVD.get(k);
+  const p = goi('/vidu', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ w, r, m }) }).then((d) => {
+    if (!d.tam) { VD.set(k, d.cau); while (VD.size > 300) VD.delete(VD.keys().next().value); try { localStorage.setItem('hn-vidu', JSON.stringify([...VD])); } catch { /* máy hết chỗ nhớ thì lần sau tải lại */ } }
+    return d.cau;
+  }).finally(() => dangVD.delete(k));
+  dangVD.set(k, p); return p;
+}
+
 /* ---------- Tra cách đọc, trọng âm và tách từ ---------- */
 let amP = null, tkP = null;
 export const AM = { w: new Map(), r: new Map(), co: false };

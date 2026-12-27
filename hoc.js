@@ -67,6 +67,8 @@ export function gopSo(a, b) {
   return { v: 1, cd: moi(a.cd, b.cd), sao: so(a.sao, b.sao, Math.abs), xoa: so(a.xoa, b.xoa, Math.abs), kq: so(a.kq, b.kq, (x) => x[1]), toi: so(a.toi, b.toi, (x) => x.t), cau: so(a.cau, b.cau, (x) => x.t), pp, diem: [...d.values()].sort((x, y) => x.t - y.t).slice(-60) };
 }
 
+// Phần không đổi của từ khi chia: 食べる → 食べ, 行く → 行
+export const goc = (w) => w.replace(/(する|[ぁ-ん])$/, '') || w;
 /* ---------- Hiểu chữ người học dán vào ---------- */
 const JP = 'ぁ-んァ-ヶー一-龯々〜～', CO_JP = new RegExp(`[${JP}]`), KANA = /^[ぁ-んァ-ヶー・\s]+$/, CO_LA = /\p{Script=Latin}/u;
 const CUOI_CAU = /(です|ます|ました|ません|でした|ましょう|ください|だった|[ねよか])$|[。！？!?]/;
@@ -166,7 +168,7 @@ export function nhatTu(toks, co, tim) {
     }
     if (hit) { const cu = i; i += hit.n; m.push({ i: vt[cu], n: (vt[i] ?? p) - vt[cu], x: tim(hit.w, hit.r, !!hit.y) }); } else i++;
   }
-  return { c: manh.join(''), m };
+  return { c: manh.join(''), m, manh };
 }
 // Câu có furigana, gồm cả từ ghép mà AI vừa cho cách đọc
 export const ruCau = (d) => d.m.reduce((s, t) => (t.x.moi && t.x.r && !s.includes('[' + t.x.w) ? s.replace(t.x.w, gan(t.x.w, t.x.r)) : s), d.ru);
