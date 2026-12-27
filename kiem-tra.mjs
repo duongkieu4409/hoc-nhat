@@ -91,3 +91,12 @@ test('câu ví dụ: chỉ nhận câu có đúng từ, đủ bản dịch', asy
   eq(chon5(['a', 'b', 'c', 'd', 'eです', 'fです', 'gです'].map((c) => ({ c }))).map((x) => x.c), ['a', 'b', 'c', 'eです', 'fです']); eq(chon5(['a', 'bです', 'cです', 'dです', 'eです', 'fです'].map((c) => ({ c }))).length, 5); eq(['食べる', '行く', '婚活', '勉強する', 'です'].map(H.goc), ['食べ', '行', '婚活', '勉強', 'で']);
   eq(locViDu({ cau: [{ c: '昨日（きのう）は落ち込んでた。', v: 'Hôm qua tôi buồn.' }, { c: '元気だよ。', v: 'Khoẻ mà.' }, { c: 'もう落ち込まないで！', v: '' }, { c: '昨日は落ち込んでた。', v: 'trùng' }] }, '落ち込む'), [{ c: '昨日は落ち込んでた。', v: 'Hôm qua tôi buồn.' }]);
 });
+test('viết sẵn câu ví dụ: từ mới trước, bỏ từ đã xoá, từ hỏng không lặp, hết lượt thì dừng', async () => {
+  const { vietSan } = await import('./may-chu/index.js'), ma = 'a'.repeat(20), luc = Date.UTC(2026, 11, 28);
+  const kho = new Map([['hen:' + ma, String(luc - 200000)], ['so:' + ma, JSON.stringify({ toi: { 雨: { w: '雨', r: 'あめ', m: 'mưa', t: 1 }, 風: { w: '風', r: 'かぜ', m: 'gió', t: 3 }, 雪: { w: '雪', r: 'ゆき', m: 'tuyết', t: 2 }, 空: { w: '空', m: '', t: 4 } }, xoa: { 't:雪': 5 } })]]);
+  const env = { SO: { get: async (k, j) => { const v = kho.get(k) ?? null; return j && v ? JSON.parse(v) : v; }, put: async (k, v) => void kho.set(k, v), delete: async (k) => void kho.delete(k), list: async ({ prefix }) => ({ keys: [...kho.keys()].filter((k) => k.startsWith(prefix)).map((name) => ({ name })) }) } }, viet = [];
+  eq(await vietSan(env, async (_, b) => { viet.push(b.w); throw Object.assign(new Error(), { st: 429 }); }, luc), 1); eq(viet, ['風']); ok(kho.has('hen:' + ma));
+  viet.length = 0; eq(await vietSan(env, async (_, b) => { viet.push(b.w); return { tam: 1 }; }, luc), 2); eq(viet, ['風', '雨']); ok(!kho.has('hen:' + ma));
+  kho.set('hen:' + ma, '0'); eq(await vietSan(env, async () => ok(false), luc), 0);
+  kho.set('dem:ai:2026-12-28', '200'); kho.set('hen:' + ma, '0'); eq(await vietSan(env, async () => ok(false), luc), 0); ok(kho.has('hen:' + ma));
+});

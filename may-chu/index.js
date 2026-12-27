@@ -4,9 +4,10 @@
 // /kenh   tin mới của các đài Nhật  /nghe  chép lời một file video, âm thanh
 // /tk     tài khoản: tạo, đăng nhập, đổi mật khẩu
 // /so/<mã> sổ học (dấu sao, từ đã xoá, từ của tôi) để dùng chung nhiều máy
-import { goc } from '../hoc.js';
+import { goc, dangBat } from '../hoc.js';
 const WEB = ['https://duongkieu4409.github.io', 'http://localhost:8788'];
 const AI_NGAY = 300;   // số lượt AI tối đa một ngày, để không vượt phần miễn phí
+const NEN = 200;       // viết sẵn câu ví dụ chỉ dùng tới mức này, phần còn lại để dành cho lúc người học bấm
 const SO_MOI_NGAY = 20; // số sổ mới tối đa một ngày
 const UA = 'Mozilla/5.0 (compatible; hoc-nhat/1.0)';
 const DICH = ['@cf/aisingapore/gemma-sea-lion-v4-27b-it', '@cf/meta/llama-3.3-70b-instruct-fp8-fast'];
@@ -19,7 +20,7 @@ async function dem(env, ten, toiDa, loi) {
   const k = `dem:${ten}:${new Date().toISOString().slice(0, 10)}`;
   const n = +(await env.SO.get(k)) || 0;
   if (n >= toiDa) throw new Loi(loi, 429);
-  await env.SO.put(k, String(n + 1), { expirationTtl: 172800 });
+  await env.SO.put(k, String(n + 1), { expirationTtl: 172800 }).catch(() => {}); // KV chỉ cho ghi một khoá mỗi giây một lần
 }
 
 /* ---------- Dịch nghĩa ---------- */
@@ -73,12 +74,14 @@ export function locViDu(d, w) {
   return (Array.isArray(d?.cau) ? d.cau : []).map((x) => ({ c: donCau(x?.c).replaceAll(`「${w}」`, w).replace(/[（(][ぁ-んー]+[）)]/g, '').slice(0, 60), v: donCau(donCau(x?.v).replace(/\s*\([^)]*\)\s*$/, '')).slice(0, 200) }))
     .filter((x) => x.c.includes(g) && /[ぁ-ん]/.test(x.c) && x.v && !/[ぁ-ん]/.test(x.v) && !co.has(x.c) && co.add(x.c));
 }
+const khoaVD = async (w, r, m) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode([w, r, m].join('|'))))].slice(0, 16).map((x) => x.toString(16).padStart(2, '0')).join('');
+const gonVD = (b) => [String(b.w || '').trim().slice(0, 30), String(b.r || '').trim().slice(0, 40), String(b.m || '').trim().slice(0, 120)];
 async function viDu(env, b) {
-  const w = String(b.w || '').trim().slice(0, 30), r = String(b.r || '').trim().slice(0, 40), m = String(b.m || '').trim().slice(0, 120);
+  const [w, r, m] = gonVD(b);
   if (!/[ぁ-んァ-ヶ一-龯々]/.test(w)) throw new Loi('Chưa có từ để viết câu');
-  const k = 'vd:' + [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode([w, r, m].join('|'))))].slice(0, 16).map((x) => x.toString(16).padStart(2, '0')).join('');
+  const k = 'vd:' + (await khoaVD(w, r, m));
   const cu = await env.SO.get(k, 'json'); if (cu) return { cau: cu };
-  const hoi = async (md, p, t) => { await dem(env, 'ai', AI_NGAY, 'Hôm nay đã dùng hết lượt AI, mai xem câu ví dụ tiếp'); const x = await env.AI.run(md, { messages: [{ role: 'user', content: p }], max_tokens: 1800, temperature: t }); return layJson(x.response ?? x.choices?.[0]?.message?.content); };
+  const hoi = async (md, p, t) => { await dem(env, 'ai', b.nen ? NEN : AI_NGAY, 'Hôm nay đã dùng hết lượt AI, mai xem câu ví dụ tiếp'); const x = await env.AI.run(md, { messages: [{ role: 'user', content: p }], max_tokens: 1800, temperature: t }); return layJson(x.response ?? x.choices?.[0]?.message?.content); };
   // Viết 8 câu, cho AI soát như người Nhật, giữ 5 câu đạt. Thiếu thì viết thêm một lượt.
   let dat = [], chua = [], het = null;
   for (const md of [DICH[0], DICH[0], DICH[1]]) {
@@ -92,6 +95,26 @@ async function viDu(env, b) {
   if (dat.length === 5) { await env.SO.put(k, JSON.stringify(dat), { expirationTtl: 31536000 }); return { cau: dat }; }
   if (!dat.length && !chua.length) throw het || new Loi('AI chưa viết được câu ví dụ, thử lại sau ít phút', 502);
   return { cau: [...dat, ...chua].slice(0, 5), tam: 1 }; // chưa đủ 5 câu đã soát thì không lưu lại
+}
+
+// Viết sẵn cho từ trong các sổ vừa thêm từ, chạy 5 phút một lần kể cả khi web đã đóng. Từ mới thêm viết trước.
+export async function vietSan(env, viet = viDu, luc = Date.now()) {
+  if ((+(await env.SO.get(`dem:ai:${new Date(luc).toISOString().slice(0, 10)}`)) || 0) >= NEN) return 0;
+  let lam = 0;
+  for (const { name } of (await env.SO.list({ prefix: 'hen:', limit: 20 })).keys) {
+    if (luc - +(await env.SO.get(name)) < 120000) continue; // web còn đang mở và tự viết
+    const s = await env.SO.get('so:' + name.slice(4), 'json');
+    const tu = Object.entries(s?.toi || {}).filter(([k, x]) => x.w && x.m && !dangBat(s.xoa || {}, 't:' + k)).sort((a, b) => b[1].t - a[1].t).slice(0, 400);
+    for (const [, x] of tu) {
+      const h = await khoaVD(...gonVD(x)); if ((await env.SO.get('vd:' + h)) || (await env.SO.get('bo:' + h))) continue;
+      if (lam >= 10) return lam;
+      lam++;
+      try { if ((await viet(env, { w: x.w, r: x.r, m: x.m, nen: 1 })).tam) throw new Error('chưa đủ 5 câu'); }
+      catch (e) { if (e.st === 429) return lam; await env.SO.put('bo:' + h, '1', { expirationTtl: 604800 }); } // từ khó viết thì để lúc bấm mới viết, khỏi tốn lượt lặp lại
+    }
+    await env.SO.delete(name);
+  }
+  return lam;
 }
 
 /* ---------- Bài báo ---------- */
@@ -187,7 +210,10 @@ async function so(env, ma, req) {
   if (t.length > 2e6) throw new Loi('Sổ quá lớn', 413);
   const d = JSON.parse(t); if (!d || d.v !== 1) throw new Loi('Sổ chưa đúng dạng');
   if (!cu) await dem(env, 'so', SO_MOI_NGAY, 'Hôm nay đã tạo quá nhiều sổ mới');
-  if (cu !== t) await env.SO.put(k, t);
+  if (cu !== t) {
+    await env.SO.put(k, t);
+    if (JSON.stringify(d.toi) !== JSON.stringify(cu ? JSON.parse(cu).toi : {})) await env.SO.put('hen:' + ma, String(Date.now())).catch(() => {});
+  }
   return { ok: true };
 }
 
@@ -217,6 +243,7 @@ export async function taiKhoan(env, b) {
 }
 
 export default {
+  async scheduled(_, env) { console.log('viết sẵn', await vietSan(env)); },
   async fetch(req, env) {
     const o = req.headers.get('origin') || '', p = new URL(req.url);
     if (req.method === 'OPTIONS') return new Response(null, { headers: dau(o) });

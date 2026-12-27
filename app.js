@@ -17,6 +17,7 @@ try { const x = JSON.parse(localStorage.getItem('hn-so')); if (x?.v === 1) S = {
 const BO = ['Công việc', 'Hằng ngày', 'Khác'];
 let hen = 0, dongBoLoi = '', dongBoLuc = 0;
 function luu() {
+  henSan();
   try { localStorage.setItem('hn-so', JSON.stringify(S)); } catch { bao('Máy hết chỗ lưu, sổ chưa được ghi'); }
   if (maSo()) { clearTimeout(hen); hen = setTimeout(dongBo, 4000); }
 }
@@ -29,7 +30,7 @@ async function dongBo() {
     const truoc = JSON.stringify(S), g = H.gopSo(S, xa); g.cd = { ...CD0, ...g.cd }; S = g; donCu(); const sau = JSON.stringify(S);
     if (sau !== truoc) { localStorage.setItem('hn-so', sau); if (!['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName) && !KT) ve(); }
     if (!xa || JSON.stringify(H.gopSo(xa, S)) !== JSON.stringify(xa)) await N.goi('/so/' + ma, { method: 'PUT', body: sau, keepalive: sau.length < 20000 });
-    dongBoLoi = ''; dongBoLuc = Date.now();
+    dongBoLoi = ''; dongBoLuc = Date.now(); henSan();
   } catch (e) { dongBoLoi = e.message; }
   if (M === 'caidat') $('#tt-so') && ($('#tt-so').textContent = ttSo());
 }
@@ -456,6 +457,20 @@ async function layVD(g) {
   const x = g.x, m = x && ((coRoi(x) && S.toi[x.k].m) || x.m); if (!m || g.vd || g.vdDang) return; g.vdDang = 1; g.vdLoi = '';
   try { g.vd = await N.viDu(x.w, x.r || '', m); } catch (e) { g.vdLoi = e.message; } g.vdDang = 0; if (BD === g) veBoi();
 }
+// Viết sẵn câu ví dụ ở nền, từng từ một: 10 từ đầu của đoạn đang đọc, rồi từ trong sổ (mới thêm viết trước)
+let sanHen = 0, sanDang = false, sanNghi = 0; const sanThu = new Set();
+function henSan() { clearTimeout(sanHen); sanHen = setTimeout(vietSan, 1500); }
+async function vietSan() {
+  if (!TK && daVao() && cuaToi().length) Promise.all([N.taiTach(), N.taiAm()]).then(([t]) => { TK = t; if (BD) veBoi(); }, () => {}); // mở sẵn từ điển để câu có ngay cách đọc
+  if (sanDang) return; sanDang = true; let hong = 0; const kh = (x) => [x.w, x.r || '', x.m];
+  while (daVao() && !document.hidden && Date.now() > sanNghi && hong < 3) {
+    const x = [...(KQ[M]?.tu || []).slice(0, 10).map((y) => (coRoi(y.x) ? { ...S.toi[y.x.k] } : y.x)), ...cuaToi().reverse().slice(0, 800)].find((y) => y?.w && y.m && !N.coVD(...kh(y)) && !sanThu.has(kh(y).join('|')));
+    if (!x) break; sanThu.add(kh(x).join('|'));
+    try { await N.viDu(...kh(x), 1); } catch (e) { if (/lượt AI/.test(e.message)) sanNghi = Date.now() + 1800000; hong++; }
+  }
+  sanDang = false;
+}
+document.addEventListener('hn-nghia', henSan);
 function moTu(x, el) {
   if (!daVao()) return; const g = (BD = { s: x.w, x, r: el.getBoundingClientRect() }); veBoi(); if (!g.x.m) dichBoi(g); layVD(g);
   if (!TK || !N.AM.co) Promise.all([N.taiTach(), N.taiAm()]).then(([t]) => { TK = t; if (BD === g) veBoi(); }, () => { /* chưa có từ điển thì câu hiện không kèm cách đọc */ });
@@ -513,7 +528,7 @@ function dinhTuyen() {
   const cu = M; M = Object.hasOwn(MAN, h) && h !== 'dangnhap' ? h : 'pp'; if (cu !== M) { N.dungDoc(); if (cu === 'kt') KT = null; if (M === 'tim') { ve(); const o = $('#tim'); o.focus(); return o.setSelectionRange(o.value.length, o.value.length); } } ve();
 }
 addEventListener('resize', () => M === 'pdf' && coIn());
-addEventListener('visibilitychange', () => { if (document.hidden ? hen : maSo() && Date.now() - dongBoLuc > 60000) dongBo(); });
+addEventListener('visibilitychange', () => { if (document.hidden ? hen : maSo() && Date.now() - dongBoLuc > 60000) dongBo(); if (!document.hidden) henSan(); });
 try {
   const [t, h] = await Promise.all(['tra', 'han'].map((f) => fetch(`du-lieu/${f}.json`).then((r) => { if (!r.ok) throw 0; return r.json(); })));
   HAN = h; const c = {}; t.forEach((x) => { c[x[0]] = (c[x[0]] || 0) + 1; }); DUP = new Set(Object.keys(c).filter((k) => c[k] > 1));
