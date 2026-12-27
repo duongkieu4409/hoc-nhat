@@ -97,13 +97,16 @@ async function viDu(env, b) {
   return { cau: [...dat, ...chua].slice(0, 5), tam: 1 }; // chưa đủ 5 câu đã soát thì không lưu lại
 }
 
+// Hàng viết sẵn nằm gọn trong một khoá: {mã sổ: lúc thêm từ, 0 là đã xong}. Không dùng lệnh liệt kê của KV vì gói miễn phí cho rất ít lượt.
+const docHen = async (env) => (await env.SO.get('hen', 'json')) || {};
+const ghiHen = async (env, ma, luc) => { const h = await docHen(env); h[ma] = luc; await env.SO.put('hen', JSON.stringify(h)).catch(() => {}); };
 // Viết sẵn cho từ trong các sổ vừa thêm từ, chạy 5 phút một lần kể cả khi web đã đóng. Từ mới thêm viết trước.
 export async function vietSan(env, viet = viDu, luc = Date.now()) {
   if ((+(await env.SO.get(`dem:ai:${new Date(luc).toISOString().slice(0, 10)}`)) || 0) >= NEN) return 0;
   let lam = 0;
-  for (const { name } of (await env.SO.list({ prefix: 'hen:', limit: 20 })).keys) {
-    if (luc - +(await env.SO.get(name)) < 120000) continue; // web còn đang mở và tự viết
-    const s = await env.SO.get('so:' + name.slice(4), 'json');
+  for (const [ma, t] of Object.entries(await docHen(env))) {
+    if (!t || luc - t < 120000) continue; // web còn đang mở và tự viết
+    const s = await env.SO.get('so:' + ma, 'json');
     const tu = Object.entries(s?.toi || {}).filter(([k, x]) => x.w && x.m && !dangBat(s.xoa || {}, 't:' + k)).sort((a, b) => b[1].t - a[1].t).slice(0, 400);
     for (const [, x] of tu) {
       const h = await khoaVD(...gonVD(x)); if ((await env.SO.get('vd:' + h)) || (await env.SO.get('bo:' + h))) continue;
@@ -112,7 +115,7 @@ export async function vietSan(env, viet = viDu, luc = Date.now()) {
       try { if ((await viet(env, { w: x.w, r: x.r, m: x.m, nen: 1 })).tam) throw new Error('chưa đủ 5 câu'); }
       catch (e) { if (e.st === 429) return lam; await env.SO.put('bo:' + h, '1', { expirationTtl: 604800 }); } // từ khó viết thì để lúc bấm mới viết, khỏi tốn lượt lặp lại
     }
-    await env.SO.delete(name);
+    if ((await docHen(env))[ma] === t) await ghiHen(env, ma, 0);
   }
   return lam;
 }
@@ -205,14 +208,14 @@ async function nghe(env, req) {
 async function so(env, ma, req) {
   if (!/^[a-z2-9]{20}$/.test(ma)) throw new Loi('Mã sổ chưa đúng');
   const k = 'so:' + ma, cu = await env.SO.get(k);
-  if (req.method === 'GET') { if (!cu) throw new Loi('Không có sổ với mã này', 404); return JSON.parse(cu); }
+  if (req.method === 'GET') { if (!cu) throw new Loi('Không có sổ với mã này', 404); if (!(ma in (await docHen(env)))) await ghiHen(env, ma, Date.now()); return JSON.parse(cu); }
   const t = await req.text();
   if (t.length > 2e6) throw new Loi('Sổ quá lớn', 413);
   const d = JSON.parse(t); if (!d || d.v !== 1) throw new Loi('Sổ chưa đúng dạng');
   if (!cu) await dem(env, 'so', SO_MOI_NGAY, 'Hôm nay đã tạo quá nhiều sổ mới');
   if (cu !== t) {
     await env.SO.put(k, t);
-    if (JSON.stringify(d.toi) !== JSON.stringify(cu ? JSON.parse(cu).toi : {})) await env.SO.put('hen:' + ma, String(Date.now())).catch(() => {});
+    if (JSON.stringify(d.toi) !== JSON.stringify(cu ? JSON.parse(cu).toi : {})) await ghiHen(env, ma, Date.now());
   }
   return { ok: true };
 }
