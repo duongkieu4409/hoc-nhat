@@ -53,7 +53,7 @@ export async function dich(tu, cau, xong) {
         g[1].forEach((x, i) => { if (d.cau?.[i]) NGHIA.c[x] = String(d.cau[i]); });
         luuNghia();
       } catch (e) { loi = e.message; lo.length = 0; }
-      finally { g[0].forEach((x) => dangDich.delete('t' + x.w)); g[1].forEach((x) => dangDich.delete('c' + x)); }
+      finally { g[0].forEach((x) => dangDich.delete('t' + x.w)); g[1].forEach((x) => dangDich.delete('c' + x)); document.dispatchEvent(new Event('hn-nghia')); }
       xong(loi);
     }
   };

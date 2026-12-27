@@ -268,7 +268,7 @@ const cauCua = (g, y) => y.k.find((i) => !g.ds[i].muc); // câu chứa từ; m�
 const canDich = (g) => [g.tu.filter((y) => thieu(y.x) && !xoaT(y.x.k)).map((y) => ({ w: y.x.w, c: g.ds[cauCua(g, y)]?.c || '', d: y.x.moi })), g.ds.filter((d) => d.m.length && !d.muc).map((d) => d.c)];
 async function chay(m, lay) {
   const g = (KQ[m] = { dang: 1, bo: new Set(), loc: 0 }); ve();
-  const capnhat = () => { if (KQ[m] === g && M === m && !g.dang) veKd(); };
+  const capnhat = () => veKdCho(g, m);
   try {
     const b = await lay(); if (KQ[m] !== g) return; g.dang = 2; if (M === m) ve();
     g.ds = await N.phanTich(b, coTu, timTu, b.dan && tuDan); Object.assign(g, b); g.tu = H.gopTu(g.ds); if (!g.tu.length) throw new Error('Không thấy từ tiếng Nhật nào để học ở đây');
@@ -278,18 +278,20 @@ async function chay(m, lay) {
 }
 const LV = [['Tất cả', () => 1], ['N2', (y) => y.x.cap === 'N2'], ['N1', (y) => y.x.cap === 'N1'], ['Khác', (y) => !y.x.cap]];
 const gio = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
-const cauTo = (d, k, bam) => { let h = '', p = 0; d.m.forEach((t) => { if (bam && xoaT(t.x.k)) return; h += esc(d.c.slice(p, t.i)); const c = esc(d.c.substr(t.i, t.n)); h += bam ? nut('toitu', t.x.k, c, `hw l${t.x.cap || '0'}`) : t.x.k === k ? `<mark>${c}</mark>` : c; p = t.i + t.n; }); return h + esc(d.c.slice(p)); };
+const cauTo = (d, k, bam) => { let h = '', p = 0; d.m.forEach((t) => { if (bam && xoaT(t.x.k)) return; h += esc(d.c.slice(p, t.i)); const c = esc(d.c.substr(t.i, t.n)); h += bam ? `<span role="button" tabindex="0" class="hw l${t.x.cap || '0'}" data-a="toitu" data-v="${esc(t.x.k)}">${c}</span>` : t.x.k === k ? `<mark>${c}</mark>` : c; p = t.i + t.n; }); return h + esc(d.c.slice(p)); };
 const chonDuoc = (g) => g.tu.filter((y) => y.x.m && !xoaT(y.x.k) && !coRoi(y.x) && !g.bo.has(y.x.k));
 function bang(g) {
   const bq = g.tu.filter((y) => xoaT(y.x.k)), a = g.tu.filter((y) => !xoaT(y.x.k)), l = a.filter(LV[g.loc][1]), n = chonDuoc(g).length;
   const cho = g.loiDich ? `<span class="loi2">${esc(g.loiDich)}</span>` : '<span class="cho2">Đang dịch</span>';
   return `<div class="ltv">${seg('loc', LV.map((v, i) => [i, `${v[0]} <small>${a.filter(v[1]).length}</small>`]), g.loc, 'lvs')}${nut('chonhet', '', n ? 'Bỏ chọn hết' : 'Chọn hết', 'dn')}</div>${bq.length ? `<p class="bq">${ic('xoa')}<span>Bỏ qua ${bq.length} từ bạn đã xoá: <b class="jp">${bq.slice(0, 8).map((y) => esc(y.x.w)).join('、')}</b></span><a href="#daxoa">Xem lại</a></p>` : ''}${g.loiDich ? `<p class="bq loi3"><span>${esc(g.loiDich)}</span>${nut('dichlai', '', 'Dịch lại', 'dn')}</p>` : ''}<div class="dsn">${l.map((y) => { const x = y.x, c = coRoi(x), ci = cauCua(g, y), d = g.ds[ci], sc = y.k.filter((i) => !g.ds[i].muc).length; return `<div class="tc" data-w="${esc(x.k)}"><button type="button" role="checkbox" aria-checked="${!c && !g.bo.has(x.k)}" class="ck ${c || g.bo.has(x.k) ? '' : 'on'}" data-a="tick" data-v="${esc(x.k)}" ${c ? 'disabled' : ''} aria-label="Chọn ${esc(x.w)}">${ic('tick')}</button><div>${doc(x, 1)}<div class="t jp">${esc(x.w)}</div></div><div class="ng">${x.m ? esc(x.m) : cho}</div>${c ? '<span class="nh da">Đã có</span>' : nhan(x)}<div class="ba2">${nb('docw', x.k, 'loa', 'Nghe từ', 0, 'loa')}${nb('boqua', x.k, 'xoa', 'Xoá từ, lần sau bỏ qua', 0, 'xoa')}</div>${d ? `<div class="cg"><div><div class="jp">${cauTo(d, x.k)}</div><small>${N.NGHIA.c[d.c] ? esc(N.NGHIA.c[d.c]) : cho}${sc > 1 ? ` <b>Có trong ${sc} câu</b>` : ''}</small></div>${d.s !== undefined && (g.video || g.yt) ? nut('xemluc', d.s, ic('phat') + gio(d.s), 'gio', `aria-label="Xem đoạn video lúc ${gio(d.s)}"`) : ''}${nb('doccau', ci, 'loa', 'Nghe câu', 0, 'loa')}</div>` : ''}</div>`; }).join('') || trong('Không có từ nào ở mức này')}</div><div class="luu dinh">${luuBo()}${nut('luudoan', '', `Lưu ${n} từ`, 'nut', n ? '' : 'disabled')}</div>`;
 }
-const veKd = () => { const k = $('#kd'), g = KQ[M]; if (!k || !g?.tu) return; const y = $('.chinh').scrollTop, d = $('.dsn')?.scrollTop; k.innerHTML = bang(g); $('.chinh').scrollTop = y; if (d) $('.dsn').scrollTop = d; const v = $('.dv'); if (v) v.innerHTML = vanBan(g); };
+const veKd = () => { const k = $('#kd'), g = KQ[M]; if (!k || !g?.tu) return; const y = $('.chinh').scrollTop, d = $('.dsn')?.scrollTop; k.innerHTML = bang(g); $('.chinh').scrollTop = y; if (d) $('.dsn').scrollTop = d; const v = $('.dv'), h = v && vanBan(g); if (v && v.dataset.h !== H.khoa(h)) { v.innerHTML = h; v.dataset.h = H.khoa(h); } };
+// Có bản dịch mới: đang bôi đen thì chờ, vẽ lại lúc đó sẽ mất vùng chọn
+const veKdCho = (g, m) => { clearTimeout(g.hen); if (KQ[m] !== g || M !== m || g.dang) return; if (dangKeo || chuBoi()) g.hen = setTimeout(() => veKdCho(g, m), 700); else veKd(); };
 const vanBan = (g) => g.ds.map((d) => (d.muc ? `<p class="mz">${xoaT(d.m[0].x.k) ? esc(d.c) : cauTo(d, null, 1)}<small>${esc(d.m[0].x.m)}</small></p>` : `<span>${cauTo(d, null, 1)}</span>`)).join('');
 const dangChay = (g, b) => `<div class="qd"><i class="quay"></i>${b.map((x, i) => `<div class="${i < g.dang ? 'on' : ''}">${i + 1}. ${x}</div>`).join('')}<small>Lần đầu cần tải từ điển 17 MB, mất chừng 10 đến 30 giây. Lần sau nhanh hơn.</small></div>`;
 const loiK = (g) => `<div class="loi">${esc(g.loi)}${g.khoa ? ' <a href="#caidat">Mở Cài đặt</a>' : ''}</div>`;
-MAN.doan = () => { canTra(); const g = KQ.doan, x = g?.tu; return khung(Stoi(), tieuT() + `<div class="hc h2"><div class="trn">${x ? `<div class="dv jp">${vanBan(g)}</div>${nut('suadoan', '', 'Dán đoạn khác', 'nut p2')}` : `<textarea id="od" class="jp" lang="ja" aria-label="Đoạn văn tiếng Nhật" placeholder="Dán đoạn văn, hoặc danh sách từ kèm cách đọc và nghĩa">${esc(qd)}</textarea>${nut('tachdoan', '', 'Tách từ vựng', 'nut', g?.dang ? 'disabled' : '')}`}</div><div id="kd">${!g ? trong('Dán đoạn văn thì web tách mọi từ, mỗi từ kèm câu chứa nó. Dán danh sách từ thì web giữ nguyên từng từ, cách đọc và nghĩa của bạn.') : g.dang ? dangChay(g, ['Đọc đoạn văn', 'Tách từ, gắn câu']) : g.loi ? loiK(g) : bang(g)}</div></div>`, phaiT()); };
+MAN.doan = () => { canTra(); const g = KQ.doan, x = g?.tu; return khung(Stoi(), tieuT() + `<div class="hc h2"><div class="trn">${x ? `<div class="dv jp">${vanBan(g)}</div><small class="gy">Bôi đen chữ bất kỳ để xem cách đọc và nghĩa</small>${nut('suadoan', '', 'Dán đoạn khác', 'nut p2')}` : `<textarea id="od" class="jp" lang="ja" aria-label="Đoạn văn tiếng Nhật" placeholder="Dán đoạn văn, hoặc danh sách từ kèm cách đọc và nghĩa">${esc(qd)}</textarea>${nut('tachdoan', '', 'Tách từ vựng', 'nut', g?.dang ? 'disabled' : '')}`}</div><div id="kd">${!g ? trong('Dán đoạn văn thì web tách mọi từ, mỗi từ kèm câu chứa nó. Dán danh sách từ thì web giữ nguyên từng từ, cách đọc và nghĩa của bạn.') : g.dang ? dangChay(g, ['Đọc đoạn văn', 'Tách từ, gắn câu']) : g.loi ? loiK(g) : bang(g)}</div></div>`, phaiT()); };
 const dauNguon = (g) => `<div class="ngl"><div><small>${esc(g.nguon)}</small><b>${esc(g.ten)}</b><span>${g.ds.length} câu, ${g.tu.length} từ</span></div>${g.link ? `<a class="nut p2 xb" href="${esc(g.link)}" target="_blank" rel="noopener">${ic(g.k === 'bao' ? 'sach' : 'phat')} Mở nguồn</a>` : ''}</div><div id="vid">${g.video ? `<video src="${g.video}" controls playsinline preload="metadata"></video>` : ''}</div>`;
 MAN.link = () => { canTra(); const g = KQ.link, n = N.nguonCua(ql); return khung(Stoi(), tieuT() + `<form class="onh ol" data-f="quet">${ic('lk')}<input id="ol" type="url" value="${esc(ql)}" placeholder="Dán link TikTok, YouTube, báo Nhật" inputmode="url" autocomplete="off" aria-label="Link cần quét"><span id="nl">${n ? `<span class="nh ng-${n.k}">${n.ten}</span>` : ''}</span><button class="nut ql" ${g?.dang ? 'disabled' : ''}>Quét từ</button></form><div id="dl">${!g || g.loi ? `${g ? loiK(g) : ''}<div class="hdl"><p>Dán link TikTok, YouTube hoặc bài báo Nhật. Facebook, Instagram thì lưu video về máy rồi chọn file.</p><label class="nut p2 chonf">Chọn file video, âm thanh<input type="file" id="tep" accept="video/*,audio/*"></label></div>` : g.dang ? dangChay(g, [n?.k === 'bao' ? 'Mở link, đọc chữ trong bài' : 'Mở video, nghe lời nói', 'Tách từ, gắn câu']) : `${dauNguon(g)}<div id="kd" class="kl">${bang(g)}</div>`}</div>`, phaiT()); };
 const TENK = { ann: 'テレ朝 ANN', tbs: 'TBS NEWS DIG', fnn: 'FNNプライム', ntv: '日テレNEWS' };
@@ -298,7 +300,7 @@ async function layTin() { if (TIN === 0) return; TIN = 0; loiTin = ''; if (M ===
 MAN.kenh = () => { canTra();
   if (TIN === null) setTimeout(layTin); const g = KQ.kenh, ds = TIN ? S.cd.kenh.map((k) => (TIN[k] || []).map((x) => ({ ...x, d: k }))) : [];
   const tr = []; for (let i = 0; i < 12; i++) ds.forEach((d) => d[i] && tr.push(d[i])); const tg = (x) => { const t = Date.parse(x.gio), p = (Date.now() - t) / 60000; return !t || p < 0 ? '' : p < 60 ? `${Math.max(1, Math.round(p))} phút trước` : p < 1440 ? `${Math.round(p / 60)} giờ trước` : `${Math.round(p / 1440)} ngày trước`; };
-  const duoi = !TIN ? '<div class="qd"><i class="quay"></i><div class="on">Đang lấy tin mới</div></div>' : loiTin ? `<div class="loi">${esc(loiTin)}</div>` : !tr.length ? trong(S.cd.kenh.length ? 'Chưa lấy được tin, bấm Lấy tin mới để thử lại.' : 'Chọn ít nhất một kênh.') : `<div class="vds">${tr.map((x) => `<button type="button" class="vid ${x.link === tinI ? 'on' : ''}" data-a="motin" data-v="${esc(x.link)}"><small>${TENK[x.d]}${tg(x) ? ', ' + tg(x) : ''}</small><b class="jp">${esc(x.ten)}</b></button>`).join('')}</div>`;
+  const duoi = !TIN ? '<div class="qd"><i class="quay"></i><div class="on">Đang lấy tin mới</div></div>' : loiTin ? `<div class="loi">${esc(loiTin)}</div>` : !tr.length ? trong(S.cd.kenh.length ? 'Chưa lấy được tin, bấm Lấy tin mới để thử lại.' : 'Chọn ít nhất một kênh.') : `<div class="vds">${tr.map((x) => `<div role="button" tabindex="0" class="vid ${x.link === tinI ? 'on' : ''}" data-a="motin" data-v="${esc(x.link)}"><small>${TENK[x.d]}${tg(x) ? ', ' + tg(x) : ''}</small><b class="jp">${esc(x.ten)}</b></div>`).join('')}</div>`;
   return khung(Stoi(), tieuT() + (g ? `${nut('dongtin', '', ic('trai') + 'Danh sách tin', 'cb')}${g.dang ? dangChay(g, ['Mở tin, đọc chữ trong bài', 'Tách từ, gắn câu']) : g.loi ? loiK(g) : `${dauNguon(g)}<div id="kd" class="kk">${bang(g)}</div>`}` : duoi), op('<h3>Kênh theo dõi</h3>', `<div class="hi kes">${Object.entries(TENK).map(([k, t]) => tk('kenh', k, t, S.cd.kenh.includes(k))).join('')}</div>`, daXoa('t')) + fj('laytin', 'Lấy tin mới'));
 };
 
@@ -380,12 +382,12 @@ const A = {
   kemcau: (v) => { cd({ kemCau: +v }); ve(); }, locbo: (v) => { locBo = +v; M === 'toi' ? ve() : (location.hash = 'toi'); }, bo: (v, el) => { cd({ bo: +v }); $$('button', el.parentNode).forEach((x) => { x.classList.toggle('on', x === el); x.setAttribute('aria-pressed', x === el); }); },
   chontu: (v) => { chonI = +v; nghiaSua = null; $('#kq').innerHTML = kq1(); }, docchu: (v, el) => docTu(el, tra1()[v]), docn: (v, el) => docTu(el, traN(v)[nhieuBo[v] || 0]), doitu: (v) => { const [q, j] = JSON.parse(v); nhieuBo[q] = j; veTra(); },
   luunhieu: () => { const a = dongN().map((q) => traN(q)[nhieuBo[q] || 0]).filter((x) => x?.m && !coRoi(x) && !xoaT(x.k)); a.forEach((x) => them(x)); luu(); const con = dongN().filter((q) => { const x = traN(q)[nhieuBo[q] || 0]; return !x?.m; }); qn = con.map((q) => { const r = DAN.get(q).r; return r ? `${q}（${r}）` : q; }).join('\n'); ve(); veTra(); bao(`Đã lưu ${a.length} từ vào ${BO[S.cd.bo]}${con.length ? `, còn ${con.length} từ đang tra nghĩa` : ''}`); },
-  tachdoan: () => { if (!qd.trim()) return $('#od').focus(); chay('doan', async () => ({ ten: 'Đoạn văn', nguon: 'Đoạn văn', dan: 1, chu: qd.slice(0, 8000) })); }, suadoan: () => { KQ.doan = null; ve(); $('#od').focus(); $('#od').select(); },
+  tachdoan: () => { if (!qd.trim()) return $('#od').focus(); chay('doan', async () => ({ ten: 'Đoạn văn', nguon: 'Đoạn văn', dan: 1, chu: qd.slice(0, 8000) })); }, suadoan: () => { KQ.doan = null; boiCu = chuanBoi(qd); ve(); $('#od').focus(); $('#od').select(); },
   loc: (v) => { KQ[M].loc = +v; veKd(); }, tick: (k) => { const b = KQ[M].bo; b.has(k) ? b.delete(k) : b.add(k); veKd(); }, chonhet: () => { const g = KQ[M]; if (chonDuoc(g).length) g.tu.forEach((y) => g.bo.add(y.x.k)); else g.bo.clear(); veKd(); },
   docw: (k, el) => docTu(el, KQ[M].tu.find((y) => y.x.k === k).x), doccau: (i, el) => doc1(el, KQ[M].ds[i].c, ''),
   boqua: (k) => { const x = KQ[M].tu.find((y) => y.x.k === k).x; if (!KH.has(k) && !S.toi[k]) S.toi[k] = { w: x.w, r: x.r, a: x.a, hv: x.hv, m: x.m, bo: 2, c: '', cv: '', t: Date.now() }; batTat(S.xoa, 't:' + k, true); luu(); veKd(); bao(`Đã xoá <b class="jp">${esc(x.w)}</b>, sau này sẽ bỏ qua`, () => { batTat(S.xoa, 't:' + k, false); if (!S.toi[k]?.c && !KH.has(k)) delete S.toi[k]; luu(); veKd(); }); },
   toitu: (k) => { const g = KQ[M]; if (g.loc) { g.loc = 0; veKd(); } $$('.tc.on').forEach((x) => x.classList.remove('on')); const t = $$('.tc').find((x) => x.dataset.w === k); if (t) { t.classList.add('on'); t.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } },
-  dichlai: () => { const g = KQ[M]; g.loiDich = ''; veKd(); N.dich(...canDich(g), (l) => { g.loiDich = l; if (KQ[M] === g) veKd(); }); },
+  dichlai: () => { const g = KQ[M]; g.loiDich = ''; veKd(); N.dich(...canDich(g), (l) => { g.loiDich = l; veKdCho(g, M); }); },
   luudoan: () => { const g = KQ[M], a = chonDuoc(g); a.forEach((y) => { const d = g.ds[cauCua(g, y)]; them(y.x, '', d ? { c: H.ruCau(d), cv: N.NGHIA.c[d.c] || '', u: g.link || '' } : {}); }); luu(); ve(); bao(`Đã lưu ${a.length} từ vào ${BO[S.cd.bo]}`); },
   xemluc: (s) => { const g = KQ[M], v = $('#vid video'); if (v) { v.currentTime = +s; v.play(); v.scrollIntoView({ block: 'nearest' }); } else if (g.yt) { $('#vid').innerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/${g.yt}?start=${Math.max(0, Math.floor(s) - 1)}&autoplay=1&playsinline=1" allow="autoplay; encrypted-media" allowfullscreen title="Video"></iframe>`; $('#vid').scrollIntoView({ block: 'nearest' }); } },
   kenh: (v) => { const k = S.cd.kenh; cd({ kenh: k.includes(v) ? k.filter((x) => x !== v) : [...k, v] }); ve(); }, laytin: () => { KQ.kenh = null; layTin(); }, dongtin: () => { KQ.kenh = null; ve(); },
@@ -411,11 +413,61 @@ const F = {
   khoa: () => { const k = $('#khoa').value.trim(); if (k) { localStorage.setItem('hn-gemini', k); ve(); bao('Đã lưu khoá trên máy này'); } },
 };
 
-document.addEventListener('click', (e) => { const b = e.target.closest('[data-a]'); if (!b || b.disabled) return; if (!['pplai', 'dangxuat'].includes(b.dataset.a)) xacNhan = ''; A[b.dataset.a](b.dataset.v ?? '', b); });
+/* ---------- Bôi đen chữ Nhật ở bất kỳ đâu: hiện cách đọc và nghĩa ---------- */
+let boiCu = '', henBoi = 0, dangKeo = false, BD = null; // BD: {s, x: từ | null, ru, r: vị trí vùng chọn, loi}
+const chuanBoi = (s) => H.boNgoac(s.replace(/\s*\n\s*/g, '')).replace(/^[\s、。，,.・「」『』（）()！？!?:：]+|[\s、，,.・「『（(:：]+$/g, '').slice(0, 300);
+function vungBoi() {
+  const o = document.activeElement;
+  if (o?.matches?.('textarea,input[type=search],input:not([type])')) { const s = o.value.slice(o.selectionStart, o.selectionEnd); if (s) return s === o.value && s.length > 60 ? null : { s, r: o.getBoundingClientRect() }; }
+  const v = getSelection(); if (!v?.rangeCount || v.isCollapsed) return null; const g = v.getRangeAt(0), n = g.commonAncestorContainer, cha = n.nodeType === 1 ? n : n.parentElement;
+  if (!cha || cha.closest('#tra,#in,.p')) return null; const d = document.createElement('div'); d.append(g.cloneContents()); d.querySelectorAll('rt,.p,small,svg').forEach((x) => x.remove());
+  return { s: d.textContent, r: g.getBoundingClientRect() };
+}
+const chuBoi = () => { const v = vungBoi(); return v && /[ぁ-んァ-ヶ一-龯]/.test(v.s) ? chuanBoi(v.s) : ''; };
+const dongBoi = () => { BD = null; $('#tra').innerHTML = ''; };
+// Chữ bôi đen là một từ (kể cả dạng chia, hay cụm danh từ) thì trả về từ, không thì là câu
+function tuBoi(s) {
+  if (VT.has(s) || N.AM.w.has(s)) return timTu(s, '', true);
+  const t = TK.tokenize(s), m = H.nhatTu(t, coTu, timTu).m, duoi = (x) => ['助動詞', '助詞', '記号'].includes(x.pos) || ['非自立', '接尾'].includes(x.pos_detail_1);
+  if (m.length === 1) { let p = 0; if (t.every((x) => { const ok = (p >= m[0].i && p < m[0].i + m[0].n) || duoi(x); p += x.surface_form.length; return ok; })) return m[0].x; }
+  return s.length <= 14 && t.every((x) => ['名詞', '接頭詞'].includes(x.pos)) ? tuNgoai(s, hira(t.map((x) => (x.reading && x.reading !== '*' ? x.reading : x.surface_form)).join(''))) : null;
+}
+function veBoi() {
+  const g = BD; if (!g) return; const x = g.x, cu = x && coRoi(x) ? S.toi[x.k] : null, k = '#' + H.khoa(g.s), m = x ? cu?.m || x.m : N.NGHIA.c[g.s] || S.cau[k]?.cv || '';
+  const co = x ? cu : S.cau[k] && !xoaC(k), ru = g.ru && esc(g.ru).replace(/\[([^:\]]+):([^\]]+)\]/g, '<ruby>$1<rt>$2</rt></ruby>');
+  $('#tra').innerHTML = `<div class="tra" role="dialog" aria-label="Cách đọc và nghĩa"><div class="tr1"><div>${g.cho ? `<div class="jp ts">${esc(g.s)}</div>` : x ? `${doc(x, 1)}<div class="t jp">${esc(x.w)}</div>` : `<div class="jp ts">${ru}</div>`}</div>${g.cho ? '' : nb('docboi', '', 'loa', 'Nghe', 0, 'loa')}<button type="button" class="nb dg" data-a="dongboi" aria-label="Đóng">×</button></div><p>${m ? esc(m) : g.loi ? `<span class="loi2">${esc(g.loi)}</span>` : `<span class="cho2">${g.cho ? 'Đang mở từ điển' : 'Đang dịch'}</span>`}</p>${x?.hv ? `<small>${esc(x.hv)}</small>` : ''}${g.cho ? '' : nut('luuboi', '', co ? 'Đã có trong sổ' : x ? 'Lưu từ' : 'Lưu câu', 'nut', co || !m ? 'disabled' : '')}</div>`;
+  const h = $('.tra'), r = g.r; if (innerWidth <= 1100) { h.classList.toggle('tren', r.bottom > innerHeight * 0.55 && r.top > h.offsetHeight + 70); return; }
+  const c = h.offsetHeight, y = r.bottom + 10 + c < innerHeight ? r.bottom + 10 : r.top - c - 10; h.style.left = Math.max(12, Math.min(r.left, innerWidth - h.offsetWidth - 12)) + 'px'; h.style.top = Math.max(12, Math.min(y, innerHeight - c - 12)) + 'px';
+}
+async function xemBoi() {
+  const v = vungBoi(), s = v && /[ぁ-んァ-ヶ一-龯]/.test(v.s) ? chuanBoi(v.s) : ''; if (!s) { if (!v) boiCu = ''; return; }
+  if (s === boiCu || !daVao()) return; boiCu = s; const g = (BD = { s, r: v.r, cho: 1 }); veBoi();
+  try {
+    TK = (await Promise.all([N.taiTach(), N.taiAm()]))[0]; if (BD !== g) return; g.cho = 0; g.x = tuBoi(s); if (!g.x) { const n = H.nhatTu(TK.tokenize(s), coTu, timTu); g.ru = n.c; g.m = n.m; } veBoi();
+    await dichBoi(g);
+  } catch (e) { if (BD === g) { g.cho = 0; g.x ??= null; g.ru ??= s; g.loi = e?.message || 'Chưa mở được từ điển'; veBoi(); } }
+}
+const thieuBoi = (g) => (g.x ? thieu(g.x) && !(coRoi(g.x) && S.toi[g.x.k].m) : !N.NGHIA.c[g.s]);
+const dichBoi = (g) => { const s = g.s; g.lan = (g.lan || 0) + 1; return N.dich(g.x ? (thieu(g.x) ? [{ w: g.x.w, d: g.x.moi }] : []) : g.m.filter((y) => y.x.moi && !y.x.r).map((y) => ({ w: y.x.w, c: s, d: 1 })), g.x ? [] : [s], (l) => { g.loi = l; }); };
+// Có nghĩa mới (kể cả do phần khác của trang đang dịch dở): cập nhật ô, thiếu thì thử thêm 2 lần rồi báo
+document.addEventListener('hn-nghia', () => setTimeout(() => { const g = BD; if (!g || g.cho) return; if (g.m) g.ru = H.ruCau(g); if (thieuBoi(g) && !g.loi) { if (g.lan < 3) dichBoi(g); else g.loi = 'Chưa dịch được, bạn thử bôi đen lại'; } veBoi(); }));
+const henXem = () => { clearTimeout(henBoi); henBoi = setTimeout(() => { if (!dangKeo) xemBoi(); }, 350); };
+['selectionchange', 'select'].forEach((n) => document.addEventListener(n, henXem));
+document.addEventListener('pointerdown', (e) => { const trong = e.target.closest?.('#tra'); if (e.pointerType === 'mouse' && !trong) dangKeo = true; $$('.hw,.vid').forEach((x) => x.removeAttribute('tabindex')); /* chữ có tabindex thì trình duyệt không cho kéo bôi đen */ if (!trong) { boiCu = ''; if (BD) dongBoi(); } });
+['pointerup', 'pointercancel'].forEach((n) => document.addEventListener(n, () => { $$('.hw,.vid').forEach((x) => { x.tabIndex = 0; }); if (dangKeo) { dangKeo = false; henXem(); } }));
+document.addEventListener('mousedown', (e) => { if (e.target.closest?.('#tra')) e.preventDefault(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && BD) dongBoi(); });
+addEventListener('hashchange', dongBoi);
+Object.assign(A, {
+  dongboi: dongBoi, docboi: (_, el) => (BD.x ? docTu(el, BD.x) : doc1(el, BD.s, '')),
+  luuboi: () => { const g = BD, k = '#' + H.khoa(g.s); if (g.x) them(g.x); else { const x = (g.m.find((t) => /[一-龯]/.test(t.x.w)) || g.m[0])?.x; S.cau[k] = { c: g.ru, cv: N.NGHIA.c[g.s], w: x?.w || '', r: x?.r || '', a: x?.a ?? null, hv: x?.hv || '', m: x?.m || '', t: Date.now() }; if (xoaC(k)) batTat(S.xoa, 'c:' + k, false); } dongBoi(); getSelection()?.removeAllRanges(); luu(); ve(); bao(g.x ? `Đã lưu <b class="jp">${esc(g.x.w)}</b> vào ${BO[S.cd.bo]}` : 'Đã lưu câu'); },
+});
+
+document.addEventListener('click', (e) => { const b = e.target.closest('[data-a]'); if (!b || b.disabled || (b.matches('.hw,.vid') && chuBoi())) return; if (!['pplai', 'dangxuat'].includes(b.dataset.a)) xacNhan = ''; A[b.dataset.a](b.dataset.v ?? '', b); });
 // Dán nhiều dòng vào ô Từng từ thì chuyển sang Nhiều từ
 document.addEventListener('paste', (e) => { const s = e.clipboardData?.getData('text') || ''; if (e.target.id === 'o1' && s.trim().includes('\n')) { e.preventDefault(); qn = s.trim(); loiDich = ''; location.hash = 'nhieu'; } });
 document.addEventListener('submit', (e) => { e.preventDefault(); F[e.target.dataset.f]?.(); });
-document.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.mt')) { e.preventDefault(); e.target.click(); } if (e.key === 'Enter' && !e.isComposing && e.target.id === 'o1') { e.preventDefault(); F.luutu(); } });
+document.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.mt,.hw,.vid')) { e.preventDefault(); e.target.click(); } if (e.key === 'Enter' && !e.isComposing && e.target.id === 'o1') { e.preventDefault(); F.luutu(); } });
 document.addEventListener('input', (e) => {
   const t = e.target, v = t.value;
   if (t.id === 'o1') { q1 = v; chonI = 0; nghiaSua = null; loiDich = ''; veTra(); }
