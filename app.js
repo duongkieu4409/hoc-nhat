@@ -309,6 +309,7 @@ function cauRu(d) {
   let p = 0, h = '', t = null; const ds = [...d.m].sort((a, b) => a.i - b.i);
   for (const x of d.ru.match(/\[[^\]]+\]|[^[]/g) || []) {
     if (t && p >= t.i + t.n) { h += '</span>'; t = null; }
+    while (!t && ds[0]?.i < p) ds.shift(); // từ bắt đầu giữa một cụm đã ghép cách đọc thì không tô
     if (!t && ds[0] && p >= ds[0].i) { t = ds.shift(); h += `<span role="button" tabindex="0" class="hw" data-a="toitu" data-v="${esc(t.x.k)}">`; }
     const r = x.match(/^\[([^:]+):([^\]]+)\]$/); h += r ? `<ruby>${esc(r[1])}<rt>${esc(r[2])}</rt></ruby>` : esc(x); p += r ? r[1].length : x.length;
   }
