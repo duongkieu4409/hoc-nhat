@@ -100,3 +100,7 @@ test('viết sẵn câu ví dụ: từ mới trước, bỏ từ đã xoá, từ
   kho.set('hen', JSON.stringify({ [ma]: 1 })); eq(await vietSan(env, async () => ok(false), luc), 0); eq(cho(), 0);
   kho.set('dem:ai:2026-12-28', '200'); kho.set('hen', JSON.stringify({ [ma]: 1 })); eq(await vietSan(env, async () => ok(false), luc), 0); eq(cho(), 1);
 });
+test('chủ đề có sẵn: mọi chữ Hán có cách đọc, mọi từ có cách đọc và nghĩa', async () => {
+  const d = JSON.parse(await (await import('node:fs/promises')).readFile(new URL('./du-lieu/chu-de.json', import.meta.url)));
+  for (const x of d.ds) { ok(x.cau.length >= 14); for (const [c, v] of x.cau) { ok(v); ok(!/[一-龯々]/.test(c.replace(/\[[^\]]+\]/g, '')), c); } for (const [w, r, m] of [...x.tu, ...x.cum]) ok(w && m && /^[ぁ-んァ-ヶー]+$/.test(r), w + r); for (const y of x.cum) ok(x.cau[y[3]]); }
+});
