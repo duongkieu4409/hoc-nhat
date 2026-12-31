@@ -1,5 +1,6 @@
 // Nói chuyện với bên ngoài: máy chủ, Gemini (nếu người học dán khoá riêng), TikTok, file video, giọng đọc
 import { khoa, moc, hira, tachCau, nhatTu, docDan, gan } from './hoc.js';
+import { hoiBai, hoiSoatBai, hoiDoc, locBai, suaBai } from './chu-de.js';
 // Mở web ở localhost thì dùng máy chủ thử (npx wrangler dev trong may-chu/), không đụng dữ liệu thật
 export const MC = globalThis.location?.hostname === 'localhost' ? 'http://localhost:8787' : 'https://hoc-nhat.duongkieu4409.workers.dev';
 const GEM = ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-3.8-flash'];
@@ -59,6 +60,16 @@ export async function dich(tu, cau, xong) {
   };
   await Promise.all([lam(), lam(), lam()]);
 }
+
+// Viết bài theo chủ đề: có khoá Gemini thì viết ngay trên máy này, không thì nhờ máy chủ
+const guiJ = (d, b) => goi(d, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b), signal: AbortSignal.timeout(180000) });
+export async function vietBai(ten) {
+  if (khoaGem()) { const b = locBai(await gemini([{ text: hoiBai(ten) }])); return suaBai(b, await gemini([{ text: hoiSoatBai(b.cau) }]).catch(() => null)); }
+  try { return await guiJ('/chude', { ten }); }
+  catch (e) { if (!/Không có đường này/.test(e.message)) throw e; const l = new Error('Máy chủ chưa mở phần viết bài. Bạn dán khoá Gemini miễn phí vào Cài đặt là viết được ngay.'); l.khoa = 1; throw l; }
+}
+// Soát cách đọc chữ Hán theo câu. Trả [{i, w, r}]
+export async function soatDoc(ru) { const d = khoaGem() ? await gemini([{ text: hoiDoc(ru) }]) : await guiJ('/docchu', { ru }); return (Array.isArray(d.sua) ? d.sua : []).map((x) => ({ i: +x.i, w: String(x.w || ''), r: hira(String(x.r || '')).trim() })); }
 
 // 5 câu giao tiếp hằng ngày có dùng từ; nhớ trên máy 1000 từ gần nhất
 let VD; try { VD = new Map(JSON.parse(localStorage.getItem('hn-vidu') || '[]')); } catch { VD = new Map(); }

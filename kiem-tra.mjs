@@ -104,3 +104,12 @@ test('chủ đề có sẵn: mọi chữ Hán có cách đọc, mọi từ có c
   const d = JSON.parse(await (await import('node:fs/promises')).readFile(new URL('./du-lieu/chu-de.json', import.meta.url)));
   for (const x of d.ds) { ok(x.cau.length >= 14); for (const [c, v] of x.cau) { ok(v); ok(!/[一-龯々]/.test(c.replace(/\[[^\]]+\]/g, '')), c); } for (const [w, r, m] of [...x.tu, ...x.cum]) ok(w && m && /^[ぁ-んァ-ヶー]+$/.test(r), w + r); for (const y of x.cum) ok(x.cau[y[3]]); }
 });
+test('bài theo chủ đề: lọc câu AI viết, sửa cách đọc, gộp sổ', async () => {
+  const C = await import('./chu-de.js'), cau = Array.from({ length: 13 }, (_, i) => ({ c: `家系図（かけいず）は${'あいうえおかきくけこさしす'[i]}大切です。`, v: 'Gia phả quan trọng.' }));
+  const b = C.locBai({ mt: 'Gia phả', cau: [...cau, { c: 'これは違う', v: 'thiếu dấu chấm' }, { c: '訳なしです。', v: '' }], tu: [{ w: '大切', r: 'たいせつ', m: 'quan trọng' }, { w: '無い語', r: 'ないご', m: 'không có trong bài' }, { w: '図', r: 'zu', m: 'hình' }] });
+  eq(b.cau.length, 13); ok(!b.cau[0].c.includes('（')); eq(C.cumBai(b.tu, b.cau.map((x) => x.c)), [['大切', 'たいせつ', 'quan trọng', 0]]);
+  assert.throws(() => C.locBai({ cau: cau.slice(0, 5) })); eq(C.suaBai(b, { sua: [{ i: 1, c: '直しました。', v: 'Đã sửa.' }, { i: 2, c: 'x', v: '' }, { i: 99, c: '外です。', v: 'ngoài' }] }).cau.slice(0, 2).map((x) => x.c), ['直しました。', '家系図はい大切です。']);
+  eq(C.danhDau('家系図は[大切:たいせつ]'), '[家系図:?]は[大切:たいせつ]'); eq(C.boDau('[家:?]は[大:だい]'), '家は[大:だい]');
+  eq(C.suaRu('[宝:たから][玉:たま]と[日本:にっぽん]', '宝玉', 'ほうぎょく'), '[宝玉:ほうぎょく]と[日本:にっぽん]'); eq(C.suaRu('[宝:たから]', '玉', 'x'), '[宝:たから]'); eq(C.suaRu('[宝石:ほうせき]', '宝', 'たから'), '[宝石:ほうせき]');
+  eq(H.gopSo({ v: 1, bai: { a: { t: 1, cau: [] } } }, { v: 1, bai: { a: { t: 2 }, b: { t: 1 } } }).bai, { a: { t: 2 }, b: { t: 1 } });
+});

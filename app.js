@@ -2,6 +2,7 @@
 import { canhMan } from './canh.js';
 import * as H from './hoc.js';
 import * as N from './nguon.js';
+import * as C from './chu-de.js';
 const { moc, hira, dangBat, batTat } = H, $ = (q, g = document) => g.querySelector(q), $$ = (q, g = document) => [...g.querySelectorAll(q)];
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const R = (n, f) => Array.from({ length: n }, (_, i) => f(i)).join('');
@@ -9,7 +10,7 @@ const R = (n, f) => Array.from({ length: n }, (_, i) => f(i)).join('');
 /* ---------- Dữ liệu và sổ ---------- */
 let HAN = {}, VT = new Map(), DOC = new Map(), DUP = new Set(), KH = new Map();
 const CD0 = { t: 0, moi: 20, ta: 1, fu: 1, nghia: 1, giong: 'n', cham: 0, kieu: 'bai', hoi: 'nv', chiSao: 0, inTheo: 'bai', ban: 1, l1: 1, l2: 0, kenh: ['ann', 'tbs', 'fnn', 'ntv'], toi: 0, kemCau: 1, bo: 0, pp: H.PP0, bai: {} };
-const soMoi = () => ({ v: 1, cd: { ...CD0 }, sao: {}, xoa: {}, kq: {}, toi: {}, cau: {}, pp: {}, diem: [] });
+const soMoi = () => ({ v: 1, cd: { ...CD0 }, sao: {}, xoa: {}, kq: {}, toi: {}, cau: {}, bai: {}, pp: {}, diem: [] });
 let S = soMoi();
 // Điểm và lịch của bộ N2, N1 có sẵn trước đây không còn dùng
 const donCu = () => { S.diem = S.diem.filter((x) => !/^N[12]/.test(x.ten) && !/^N[12]:/.test(x.id || '')); delete S.pp.N1; delete S.pp.N2; };
@@ -55,7 +56,7 @@ const thuoc = (k) => (S.kq[k]?.[0] || 0) >= 2;
 const dsSao = (l) => { const co = new Map((l === 'c' ? cuaCau() : cuaToi()).map((x) => [x.k, x])); return Object.entries(S.sao).filter(([k, v]) => v > 0 && k.startsWith(l + ':') && !dangBat(S.xoa, k)).sort((a, b) => b[1] - a[1]).map(([k]) => co.get(k.slice(2))).filter(Boolean); };
 
 /* ---------- Mảnh giao diện ---------- */
-const I = { sao: 'M12 3.5l2.6 5.400 5.900.8-4.300 4.100 1 5.900L12 16.900l-5.200 2.800 1-5.900L3.500 9.700l5.900-.8z', loa: 'M4 10v4h3l4 3.500v-11L7 10zM15 9.500a3.500 3.500 0 010 5M17.500 7a7 7 0 010 10', tick: 'M5 12.500l4.500 4.500L19 7.500', trai: 'M15 5l-7 7 7 7', phai: 'M9 5l7 7-7 7', sai: 'M6 6l12 12M18 6L6 18', in: 'M7 9V4h10v5M7 17H4v-8h16v8h-3M7 14h10v6H7z', lk: 'M10 14a4 4 0 005.700 0l3-3a4 4 0 00-5.700-5.700L11.500 6.800M14 10a4 4 0 00-5.700 0l-3 3a4 4 0 005.700 5.700l1.500-1.500', phat: 'M8 5.500v13l10.500-6.500z', them: 'M12 8.500v7M8.500 12h7M4 4h16v16H4z', xoa: 'M4.500 7h15M9.500 7V4.500h5V7M6.500 7l.9 12.500h9.200L17.500 7M10.200 10.500v5.500M13.800 10.500v5.500', lui: 'M9 6L4.500 10.500 9 15M5 10.500h9a5 5 0 010 10h-3', mu: 'M2.500 9.500L12 5l9.500 4.500L12 14zM6.500 11.500V16c1.500 1.600 3.500 2.300 5.500 2.300s4-.7 5.500-2.300v-4.500M21.500 9.500V15', sach: 'M12 6.500C10 5 7 4.500 3.500 4.800v13C7 17.500 10 18 12 19.500c2-1.500 5-2 8.500-1.700v-13C17 4.500 14 5 12 6.500zM12 6.500v13', cau: 'M4 5h16v11H11l-4.500 3.500V16H4zM8 9h8M8 12h5', but: 'M4 20l1-4.500L16 4.500l3.500 3.500L8.500 19zM13.500 7l3.500 3.500', tim: 'M11 4.500a6.500 6.500 0 100 13 6.500 6.500 0 000-13zM16 16l4.500 4.500', nang: 'M12 8a4 4 0 100 8 4 4 0 000-8zM12 2.500v2M12 19.500v2M2.500 12h2M19.500 12h2M5.300 5.300l1.400 1.400M17.300 17.300l1.400 1.400M5.300 18.700l1.400-1.400M17.300 6.700l1.400-1.400', trang: 'M20 14.500A8.500 8.500 0 019.500 4a8.500 8.500 0 1010.500 10.500z', lich: 'M4 6h16v14H4zM4 10.500h16M8.500 3.500v4M15.500 3.500v4', banh: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 4.800a2.200 2.200 0 100 4.400 2.200 2.200 0 000-4.400zM9 14.800a2.200 2.200 0 100 4.400 2.200 2.200 0 000-4.400z', khoa: 'M6 11h12v9H6zM8.500 11V8a3.500 3.500 0 017 0v3', tai: 'M12 4v11M7.500 11l4.500 4.500 4.500-4.500M5 20h14' };
+const I = { chude: 'M4 5h11v8H9l-3 2.500V13H4zM17.500 9H20v8h-2v2.500L15 17h-4.500v-1.500', sao: 'M12 3.5l2.6 5.400 5.900.8-4.300 4.100 1 5.900L12 16.900l-5.200 2.800 1-5.900L3.500 9.700l5.900-.8z', loa: 'M4 10v4h3l4 3.500v-11L7 10zM15 9.500a3.500 3.500 0 010 5M17.500 7a7 7 0 010 10', tick: 'M5 12.500l4.500 4.500L19 7.500', trai: 'M15 5l-7 7 7 7', phai: 'M9 5l7 7-7 7', sai: 'M6 6l12 12M18 6L6 18', in: 'M7 9V4h10v5M7 17H4v-8h16v8h-3M7 14h10v6H7z', lk: 'M10 14a4 4 0 005.700 0l3-3a4 4 0 00-5.700-5.700L11.500 6.800M14 10a4 4 0 00-5.700 0l-3 3a4 4 0 005.700 5.700l1.500-1.500', phat: 'M8 5.500v13l10.500-6.500z', them: 'M12 8.500v7M8.500 12h7M4 4h16v16H4z', xoa: 'M4.500 7h15M9.500 7V4.500h5V7M6.500 7l.9 12.500h9.200L17.500 7M10.200 10.500v5.500M13.800 10.500v5.500', lui: 'M9 6L4.500 10.500 9 15M5 10.500h9a5 5 0 010 10h-3', mu: 'M2.500 9.500L12 5l9.500 4.500L12 14zM6.500 11.500V16c1.500 1.600 3.500 2.300 5.500 2.300s4-.7 5.500-2.300v-4.500M21.500 9.500V15', sach: 'M12 6.500C10 5 7 4.500 3.500 4.800v13C7 17.500 10 18 12 19.500c2-1.500 5-2 8.500-1.700v-13C17 4.500 14 5 12 6.500zM12 6.500v13', cau: 'M4 5h16v11H11l-4.500 3.500V16H4zM8 9h8M8 12h5', but: 'M4 20l1-4.500L16 4.500l3.500 3.500L8.500 19zM13.500 7l3.500 3.500', tim: 'M11 4.500a6.500 6.500 0 100 13 6.500 6.500 0 000-13zM16 16l4.500 4.500', nang: 'M12 8a4 4 0 100 8 4 4 0 000-8zM12 2.500v2M12 19.500v2M2.500 12h2M19.500 12h2M5.300 5.300l1.400 1.400M17.300 17.300l1.400 1.400M5.300 18.700l1.400-1.400M17.300 6.700l1.400-1.400', trang: 'M20 14.500A8.500 8.500 0 019.500 4a8.500 8.500 0 1010.500 10.500z', lich: 'M4 6h16v14H4zM4 10.500h16M8.500 3.500v4M15.500 3.500v4', banh: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 4.800a2.200 2.200 0 100 4.400 2.200 2.200 0 000-4.400zM9 14.800a2.200 2.200 0 100 4.400 2.200 2.200 0 000-4.400z', khoa: 'M6 11h12v9H6zM8.500 11V8a3.500 3.500 0 017 0v3', tai: 'M12 4v11M7.500 11l4.500 4.500 4.500-4.500M5 20h14' };
 const ic = (n, on) => `<svg viewBox="0 0 24 24" aria-hidden="true" class="${on ? 'on' : ''}"><path d="${I[n]}"/></svg>`;
 const nut = (a, v, h, c = '', t = '') => `<button type="button" class="${c}" data-a="${a}"${v !== undefined && v !== '' ? ` data-v="${esc(v)}"` : ''} ${t}>${h}</button>`;
 const seg = (a, ds, chon, c = '') => `<div class="seg ${c}" role="group">${ds.map(([v, t]) => nut(a, v, t, String(v) === String(chon) ? 'on' : '', `aria-pressed="${String(v) === String(chon)}"`)).join('')}</div>`;
@@ -82,7 +83,7 @@ const daXoa = (l) => { const n = Object.entries(S.xoa).filter(([k, v]) => v > 0 
 const kB = (cau) => ngHoc() + (cau ? ':c' : ''), iB = (cau) => { const g = kB(cau), so = bai(ngHoc(), 0, S.cd.moi, cau).so; return Math.min(S.cd.bai[g]?.[S.cd.moi] || 0, so - 1); };
 const chonBai = (cau) => { const ng = ngHoc(), so = bai(ng, 0, S.cd.moi, cau).so, i = Math.min(S.cd.bai[ng + (cau ? ':c' : '')]?.[S.cd.moi] || 0, so - 1); return `<div class="cbw">${nut('bai', JSON.stringify([ng, cau ? 1 : 0, i - 1]), ic('trai'), 'cbn', `aria-label="Bài trước" ${i ? '' : 'disabled'}`)}<label class="cb"><select data-c="bai" data-g="${ng}" data-k="${cau ? 1 : 0}" aria-label="Chọn bài">${R(so, (k) => `<option value="${k}" ${k === i ? 'selected' : ''}>Bài ${k + 1}</option>`)}</select></label>${nut('bai', JSON.stringify([ng, cau ? 1 : 0, i + 1]), ic('phai'), 'cbn', `aria-label="Bài sau" ${i < so - 1 ? '' : 'disabled'}`)}</div>`; };
 
-const ME = [['pp', 'Học theo phương pháp', 'lich', 'Lộ trình'], ['tu', 'Từ vựng', 'sach', 'Từ vựng'], ['cau', 'Câu', 'cau', 'Câu'], ['nhap', 'Từ của tôi', 'them', 'Của tôi'], ['saotu', 'Đánh dấu sao', 'sao', 'Dấu sao'], ['kt', 'Kiểm tra', 'but', 'Kiểm tra'], ['pdf', 'In PDF', 'in', 'In PDF']];
+const ME = [['pp', 'Học theo phương pháp', 'lich', 'Lộ trình'], ['tu', 'Từ vựng', 'sach', 'Từ vựng'], ['cau', 'Câu', 'cau', 'Câu'], ['chude', 'Chủ đề', 'chude', 'Chủ đề'], ['nhap', 'Từ của tôi', 'them', 'Của tôi'], ['saotu', 'Đánh dấu sao', 'sao', 'Dấu sao'], ['kt', 'Kiểm tra', 'but', 'Kiểm tra'], ['pdf', 'In PDF', 'in', 'In PDF']];
 const NHOM = { ppcai: 'pp', ppdoc: 'pp', saocau: 'saotu', nhieu: 'nhap', nhapcau: 'nhap', doan: 'nhap', link: 'nhap', toi: 'nhap', kenh: 'nhap' };
 function khung(st, trai, phai) {
   const t = NHOM[M] || M, a = cuaToi(), n = a.filter((x) => thuoc(x.k)).length;
@@ -259,7 +260,7 @@ MAN.toi = () => {
 };
 
 /* ---------- Đoạn văn, link, tin Nhật: cùng một bảng kết quả ---------- */
-const KQ = { doan: null, link: null, kenh: null }; // {ten, nguon, link, ds, tu, bo: Set bỏ chọn, loc, dang, loi}
+const KQ = { chude: null, doan: null, link: null, kenh: null }; // {ten, nguon, link, ds, tu, bo: Set bỏ chọn, loc, dang, loi}
 let qd = '', ql = '', TIN = null, tinI = '';
 const coTu = (w, td) => VT.has(w) || (!td && N.AM.w.has(w));
 function timTu(w, r, nguyen) {
@@ -273,7 +274,7 @@ async function chay(m, lay) {
   const g = (KQ[m] = { dang: 1, bo: new Set(), loc: 0 }); ve();
   const capnhat = () => veKdCho(g, m);
   try {
-    const b = await lay(); if (KQ[m] !== g) return; g.dang = 2; if (M === m) ve();
+    const b = await lay(); if (KQ[m] !== g) return; g.dang = Math.max(g.dang, 2); if (M === m) ve();
     g.ds = await N.phanTich(b, coTu, timTu, b.dan && tuDan); Object.assign(g, b); g.tu = H.gopTu(g.ds); if (g.cd) apCD(g); if (!g.tu.length) throw new Error('Không thấy từ tiếng Nhật nào để học ở đây');
     g.dang = 0; if (KQ[m] !== g) return; if (M === m) ve();
     N.dich(...canDich(g), (l) => { g.loiDich = l; capnhat(); });
@@ -296,10 +297,10 @@ const dangChay = (g, b) => `<div class="qd"><i class="quay"></i>${b.map((x, i) =
 const loiK = (g) => `<div class="loi">${esc(g.loi)}${g.khoa ? ' <a href="#caidat">Mở Cài đặt</a>' : ''}</div>`;
 /* ---------- Chủ đề: bài giải thích dài, đủ cách đọc và nghĩa ---------- */
 let CDE = null; // {bo: từ máy cắt vụn thì bỏ, ds: [{ten, cau: [[câu có cách đọc, nghĩa]], tu: [[từ, đọc, nghĩa]], cum: [[cụm, đọc, nghĩa, câu số]]}]}
-fetch('du-lieu/chu-de.json').then((r) => r.json()).then((d) => { CDE = d; if (M === 'doan' && !KQ.doan && !qd) ve(); }).catch(() => { /* chưa có mạng thì chưa hiện chủ đề */ });
+fetch('du-lieu/chu-de.json').then((r) => r.json()).then((d) => { CDE = d; if (M === 'chude' && !KQ.chude) ve(); }).catch(() => { /* chưa có mạng thì chưa hiện chủ đề */ });
 function apCD(g) {
   const d = g.cd, m = new Map(d.tu.map((t) => [t[0], tuDan(...t)])), i0 = new Map(d.cau.map((c, i) => [moc(c[0]), i]));
-  g.ds.forEach((x) => { const c = d.cau[i0.get(x.c)]; if (c) { x.ru = c[0]; N.NGHIA.c[x.c] = c[1]; } x.m = x.m.filter((t) => !CDE.bo.includes(t.x.w)).map((t) => (m.has(t.x.w) ? { ...t, x: m.get(t.x.w) } : t)); });
+  g.ds.forEach((x) => { const c = d.cau[i0.get(x.c)]; if (c) { x.ru = c[0]; N.NGHIA.c[x.c] = c[1]; } x.m = x.m.filter((t) => !(d.bo || CDE.bo).includes(t.x.w)).map((t) => (m.has(t.x.w) ? { ...t, x: m.get(t.x.w) } : t)); });
   g.tu = H.gopTu(g.ds); const co = new Set(g.tu.map((y) => y.x.k));
   g.tu.push(...d.cum.map(([w, r, n, i]) => ({ x: tuDan(w, r, n), k: [i] })).filter((y) => !co.has(y.x.k))); g.tu.sort((a, b) => a.k[0] - b.k[0]);
 }
@@ -314,9 +315,31 @@ function cauRu(d) {
   return h + (t ? '</span>' : '');
 }
 const chuaLuuCau = (g) => g.ds.filter((d) => { const k = '#' + H.khoa(d.c); return !S.cau[k] || xoaC(k); });
-const manCD = (g) => { const n = chuaLuuCau(g).length; return `<div class="cdm"><div class="ngl"><div><small>Chủ đề</small><b>${esc(g.ten)}</b><span>${g.ds.length} câu, ${g.tu.length} từ</span></div>${nut('suadoan', '', 'Chủ đề khác', 'nut p2')}</div><ol class="cdc">${g.ds.map((d, i) => `<li><div class="jp">${cauRu(d)}</div><p>${esc(N.NGHIA.c[d.c] || '')}</p>${nb('doccau', i, 'loa', 'Nghe câu ' + (i + 1), 0, 'loa')}</li>`).join('')}</ol><div class="luu"><small>Bấm vào từ để xem nghĩa và câu ví dụ</small>${nut('luucd', '', n ? `Lưu ${n} câu vào phần Câu` : 'Đã lưu cả bài', 'nut', n ? '' : 'disabled')}</div><h3 class="lt">Từ vựng trong bài</h3><div id="kd">${bang(g)}</div></div>`; };
-const nutCD = () => (CDE ? `<h3 class="lt">Chủ đề có sẵn</h3><div class="cdn">${CDE.ds.map((d, i) => nut('mochude', i, `<b>${esc(d.ten)}</b><small>${d.cau.length} câu, ${d.tu.length + d.cum.length} từ</small>`)).join('')}</div>` : '');
-MAN.doan = () => { canTra(); const g = KQ.doan, x = g?.tu; if (x && g.cd) return khung(Stoi(), tieuT() + manCD(g), phaiT()); return khung(Stoi(), tieuT() + `<div class="hc h2"><div class="trn">${x ? `<div class="dv jp">${vanBan(g)}</div><small class="gy">Bấm vào từ, hoặc bôi đen chữ bất kỳ, để xem cách đọc, nghĩa và câu ví dụ</small>${nut('suadoan', '', 'Dán đoạn khác', 'nut p2')}` : `<textarea id="od" class="jp" lang="ja" aria-label="Đoạn văn tiếng Nhật" placeholder="Dán đoạn văn, hoặc danh sách từ kèm cách đọc và nghĩa">${esc(qd)}</textarea>${nut('tachdoan', '', 'Tách từ vựng', 'nut', g?.dang ? 'disabled' : '')}`}</div><div id="kd">${!g ? nutCD() + trong('Dán đoạn văn thì web tách mọi từ, mỗi từ kèm câu chứa nó. Dán danh sách từ thì web giữ nguyên từng từ, cách đọc và nghĩa của bạn.') : g.dang ? dangChay(g, ['Đọc đoạn văn', 'Tách từ, gắn câu']) : g.loi ? loiK(g) : bang(g)}</div></div>`, phaiT()); };
+const manCD = (g) => { const n = chuaLuuCau(g).length; return `<div class="cdm"><div class="ngl"><div><small>Chủ đề</small><b>${esc(g.ten)}</b><span>${g.ds.length} câu, ${g.tu.length} từ</span></div><div class="cdv">${g.cd.k[0] === 'b' ? nut('xoabai', '', xacNhan === 'xoabai' ? 'Bấm lần nữa để xoá' : 'Xoá bài', 'cdx') : ''}${nut('dongchude', '', 'Về danh sách', 'nut p2')}</div></div><ol class="cdc">${g.ds.map((d, i) => `<li><div class="jp">${cauRu(d)}</div><p>${esc(N.NGHIA.c[d.c] || '')}</p>${nb('doccau', i, 'loa', 'Nghe câu ' + (i + 1), 0, 'loa')}</li>`).join('')}</ol><div class="luu"><small>Bấm vào từ để xem nghĩa và câu ví dụ</small>${nut('luucd', '', n ? `Lưu ${n} câu vào phần Câu` : 'Đã lưu cả bài', 'nut', n ? '' : 'disabled')}</div><h3 class="lt">Từ vựng trong bài</h3><div id="kd">${bang(g)}</div></div>`; };
+// Mọi bài: bài tự gõ chủ đề (nằm trong sổ, mới nhất trước) rồi tới bài có sẵn
+const dsCD = () => [...Object.entries(S.bai).filter(([, x]) => x.cau).sort((a, b) => b[1].t - a[1].t).map(([k, x]) => ({ ...x, k, bo: [] })), ...(CDE?.ds || []).map((x, i) => ({ ...x, k: String(i) }))];
+const soTuCD = (d) => d.tu.length + d.cum.length, daLuuCD = (d) => d.cau.filter((c) => { const k = '#' + H.khoa(moc(c[0])); return S.cau[k] && !xoaC(k); }).length;
+let qcd = '';
+const buocCD = (n) => { const g = KQ.chude; if (!g?.dang || !g.viet) return; g.dang = n; if (M === 'chude') ve(); };
+async function taoBai(ten) {
+  const b = await N.vietBai(ten); buocCD(2);
+  const ds = await N.phanTich({ doan: b.cau.map((x) => ({ t: x.c })) }, coTu, timTu), v = new Map(b.cau.map((x) => [x.c, x.v]));
+  let ru = ds.map((d) => C.danhDau(d.ru)); const sua = await N.soatDoc(ru).catch(() => []), doc = new Map(sua.map((x) => [x.w, x.r]));
+  sua.forEach((x) => { const i = +x.i - 1; if (ru[i]) ru[i] = C.suaRu(ru[i], x.w, x.r); }); ru = ru.map(C.boDau); buocCD(3);
+  const cum = C.cumBai(b.tu, ds.map((d) => d.c)), co = new Set(cum.map((x) => x[0])), tu = H.gopTu(ds).filter((y) => !co.has(y.x.w));
+  await N.dich(tu.filter((y) => !y.x.m).map((y) => ({ w: y.x.w, c: ds[y.k[0]].c, d: 1 })), ds.filter((d) => !v.has(d.c)).map((d) => d.c), () => {});
+  const x = { ten, mt: b.mt, cau: ds.map((d, i) => [ru[i], v.get(d.c) || N.NGHIA.c[d.c] || '']), tu: tu.map(({ x: t }) => [t.w, doc.get(t.w) || (t.m ? t.r : N.NGHIA.r[t.w] || t.r), t.m || N.NGHIA.t[t.w] || '']).filter((t) => t[1] && t[2]), cum, t: Date.now() };
+  const k = 'b' + H.khoa(ten.toLowerCase()); S.bai[k] = x; luu(); return { ...x, k, bo: [] };
+}
+const boBai = (d) => ({ ten: d.ten, nguon: 'Chủ đề', cd: d, doan: d.cau.map((c) => ({ t: moc(c[0]) })) });
+MAN.chude = () => {
+  const g = KQ.chude, ds = dsCD(), luuR = ds.map(daLuuCD), mo = g?.tu && g.cd;
+  const st = the('Chủ đề', ds.length + ' bài', 'chude') + the('Câu đã lưu', `${luuR.reduce((a, b) => a + b, 0)} trên ${ds.reduce((a, d) => a + d.cau.length, 0)}`, 'tick', 'b') + the('Từ vựng', ds.reduce((a, d) => a + soTuCD(d), 0) + ' từ', 'sach', 'c');
+  const phai = op('<h3>Các bài</h3>', `<div class="bt cdb">${ds.map((d, i) => nut('mochude', d.k, `<span>${esc(d.ten)}</span><b>${luuR[i]}/${d.cau.length}</b>`, mo && g.cd.k === d.k ? 'on' : '')).join('')}</div>`) + fj('kttoi', 'Kiểm tra từ của tôi', '', !cuaToi().length);
+  if (mo) return khung(st, manCD(g), phai);
+  return khung(st, `<h2 class="cdt">Chủ đề</h2><form class="cdo" data-f="chude"><input id="ocd" value="${esc(qcd)}" maxlength="80" placeholder="Gõ chủ đề, ví dụ: Tết ở quê" aria-label="Chủ đề muốn viết" autocomplete="off"><button class="nut" ${g?.dang ? 'disabled' : ''}>Viết bài</button></form><p class="cdg">Web viết một bài giải thích cho người Nhật nghe, có cách đọc, nghĩa và từ vựng.</p>${g?.dang ? dangChay(g, g.viet ? ['Viết bài', 'Soát cách đọc chữ Hán', 'Ghi nghĩa từng từ'] : ['Mở bài']) : g?.loi ? loiK(g) : ''}<div class="cdn">${ds.map((d, i) => nut('mochude', d.k, `<b>${esc(d.ten)}</b><span>${esc(d.mt || '')}</span><i class="bar"><i style="width:${(luuR[i] / d.cau.length) * 100}%"></i></i><small>${d.cau.length} câu, ${soTuCD(d)} từ<em class="${luuR[i] === d.cau.length ? 'da2' : ''}">${luuR[i] === d.cau.length ? 'Đã lưu cả bài' : luuR[i] ? `Đã lưu ${luuR[i]} câu` : 'Chưa lưu'}</em></small>`)).join('')}</div>`, phai);
+};
+MAN.doan = () => { canTra(); const g = KQ.doan, x = g?.tu; return khung(Stoi(), tieuT() + `<div class="hc h2"><div class="trn">${x ? `<div class="dv jp">${vanBan(g)}</div><small class="gy">Bấm vào từ, hoặc bôi đen chữ bất kỳ, để xem cách đọc, nghĩa và câu ví dụ</small>${nut('suadoan', '', 'Dán đoạn khác', 'nut p2')}` : `<textarea id="od" class="jp" lang="ja" aria-label="Đoạn văn tiếng Nhật" placeholder="Dán đoạn văn, hoặc danh sách từ kèm cách đọc và nghĩa">${esc(qd)}</textarea>${nut('tachdoan', '', 'Tách từ vựng', 'nut', g?.dang ? 'disabled' : '')}`}</div><div id="kd">${!g ? trong('Dán đoạn văn thì web tách mọi từ, mỗi từ kèm câu chứa nó. Dán danh sách từ thì web giữ nguyên từng từ, cách đọc và nghĩa của bạn.') : g.dang ? dangChay(g, ['Đọc đoạn văn', 'Tách từ, gắn câu']) : g.loi ? loiK(g) : bang(g)}</div></div>`, phaiT()); };
 const dauNguon = (g) => `<div class="ngl"><div><small>${esc(g.nguon)}</small><b>${esc(g.ten)}</b><span>${g.ds.length} câu, ${g.tu.length} từ</span></div>${g.link ? `<a class="nut p2 xb" href="${esc(g.link)}" target="_blank" rel="noopener">${ic(g.k === 'bao' ? 'sach' : 'phat')} Mở nguồn</a>` : ''}</div><div id="vid">${g.video ? `<video src="${g.video}" controls playsinline preload="metadata"></video>` : ''}</div>`;
 MAN.link = () => { canTra(); const g = KQ.link, n = N.nguonCua(ql); return khung(Stoi(), tieuT() + `<form class="onh ol" data-f="quet">${ic('lk')}<input id="ol" type="url" value="${esc(ql)}" placeholder="Dán link TikTok, YouTube, báo Nhật" inputmode="url" autocomplete="off" aria-label="Link cần quét"><span id="nl">${n ? `<span class="nh ng-${n.k}">${n.ten}</span>` : ''}</span><button class="nut ql" ${g?.dang ? 'disabled' : ''}>Quét từ</button></form><div id="dl">${!g || g.loi ? `${g ? loiK(g) : ''}<div class="hdl"><p>Dán link TikTok, YouTube hoặc bài báo Nhật. Facebook, Instagram thì lưu video về máy rồi chọn file.</p><label class="nut p2 chonf">Chọn file video, âm thanh<input type="file" id="tep" accept="video/*,audio/*"></label></div>` : g.dang ? dangChay(g, [n?.k === 'bao' ? 'Mở link, đọc chữ trong bài' : 'Mở video, nghe lời nói', 'Tách từ, gắn câu']) : `${dauNguon(g)}<div id="kd" class="kl">${bang(g)}</div>`}</div>`, phaiT()); };
 const TENK = { ann: 'テレ朝 ANN', tbs: 'TBS NEWS DIG', fnn: 'FNNプライム', ntv: '日テレNEWS' };
@@ -407,9 +430,11 @@ const A = {
   kemcau: (v) => { cd({ kemCau: +v }); ve(); }, locbo: (v) => { locBo = +v; M === 'toi' ? ve() : (location.hash = 'toi'); }, bo: (v, el) => { cd({ bo: +v }); $$('button', el.parentNode).forEach((x) => { x.classList.toggle('on', x === el); x.setAttribute('aria-pressed', x === el); }); },
   chontu: (v) => { chonI = +v; nghiaSua = null; $('#kq').innerHTML = kq1(); }, docchu: (v, el) => docTu(el, tra1()[v]), docn: (v, el) => docTu(el, traN(v)[nhieuBo[v] || 0]), doitu: (v) => { const [q, j] = JSON.parse(v); nhieuBo[q] = j; veTra(); },
   luunhieu: () => { const a = dongN().map((q) => traN(q)[nhieuBo[q] || 0]).filter((x) => x?.m && !coRoi(x) && !xoaT(x.k)); a.forEach((x) => them(x)); luu(); const con = dongN().filter((q) => { const x = traN(q)[nhieuBo[q] || 0]; return !x?.m; }); qn = con.map((q) => { const r = DAN.get(q).r; return r ? `${q}（${r}）` : q; }).join('\n'); ve(); veTra(); bao(`Đã lưu ${a.length} từ vào ${BO[S.cd.bo]}${con.length ? `, còn ${con.length} từ đang tra nghĩa` : ''}`); },
-  mochude: (i) => { const d = CDE.ds[i]; chay('doan', async () => ({ ten: d.ten, nguon: 'Chủ đề', cd: d, doan: d.cau.map((c) => ({ t: moc(c[0]) })) })); $('.chinh')?.scrollTo(0, 0); },
+  mochude: (k) => { const d = dsCD().find((x) => x.k === k); if (!d) return; chay('chude', async () => boBai(d)); $('.chinh')?.scrollTo(0, 0); scrollTo(0, 0); },
+  dongchude: () => { KQ.chude = null; ve(); },
+  xoabai: () => { if (xacNhan !== 'xoabai') { xacNhan = 'xoabai'; return ve(); } xacNhan = ''; S.bai[KQ.chude.cd.k] = { t: Date.now() }; KQ.chude = null; luu(); ve(); bao('Đã xoá bài, câu và từ bạn đã lưu vẫn còn'); },
   luucd: () => { const g = KQ[M], a = chuaLuuCau(g), t = Date.now(); a.forEach((d, i) => { const k = '#' + H.khoa(d.c), x = (d.m.find((y) => /[一-龯]/.test(y.x.w)) || d.m[0])?.x; S.cau[k] = { c: H.ruCau(d), cv: N.NGHIA.c[d.c] || '', w: x?.w || '', r: x?.r || '', a: x?.a ?? null, hv: x?.hv || '', m: x?.m || '', t: t + i }; if (xoaC(k)) batTat(S.xoa, 'c:' + k, false); }); luu(); ve(); bao(`Đã lưu ${a.length} câu vào phần Câu`); },
-  tachdoan: () => { if (!qd.trim()) return $('#od').focus(); chay('doan', async () => ({ ten: 'Đoạn văn', nguon: 'Đoạn văn', dan: 1, chu: qd.slice(0, 8000) })); }, suadoan: () => { if (KQ.doan?.cd) { KQ.doan = null; return ve(); } KQ.doan = null; boiCu = chuanBoi(qd); ve(); $('#od').focus(); $('#od').select(); },
+  tachdoan: () => { if (!qd.trim()) return $('#od').focus(); chay('doan', async () => ({ ten: 'Đoạn văn', nguon: 'Đoạn văn', dan: 1, chu: qd.slice(0, 8000) })); }, suadoan: () => { KQ.doan = null; boiCu = chuanBoi(qd); ve(); $('#od').focus(); $('#od').select(); },
   loc: (v) => { KQ[M].loc = +v; veKd(); }, tick: (k) => { const b = KQ[M].bo; b.has(k) ? b.delete(k) : b.add(k); veKd(); }, chonhet: () => { const g = KQ[M]; if (chonDuoc(g).length) g.tu.forEach((y) => g.bo.add(y.x.k)); else g.bo.clear(); veKd(); },
   docw: (k, el) => docTu(el, KQ[M].tu.find((y) => y.x.k === k).x), doccau: (i, el) => doc1(el, KQ[M].ds[i].c, ''),
   boqua: (k) => { const x = KQ[M].tu.find((y) => y.x.k === k).x; if (!KH.has(k) && !S.toi[k]) S.toi[k] = { w: x.w, r: x.r, a: x.a, hv: x.hv, m: x.m, bo: 2, c: '', cv: '', t: Date.now() }; batTat(S.xoa, 't:' + k, true); luu(); veKd(); bao(`Đã xoá <b class="jp">${esc(x.w)}</b>, sau này sẽ bỏ qua`, () => { batTat(S.xoa, 't:' + k, false); if (!S.toi[k]?.c && !KH.has(k)) delete S.toi[k]; luu(); veKd(); }); },
@@ -436,6 +461,7 @@ const F = {
   tung: () => { const x = KT.ds[KT.i]; if (KT.ch[x.k] !== undefined) return A.ktsau(); if (!(KT.tl[x.k] || '').trim()) return $('.mot input').focus(); chamMot(x); luu(); ve(); $('.mot>.nut')?.focus(); },
   bai: () => { const o = $$('.k input'), i = o.indexOf(document.activeElement); o[i + 1] ? o[i + 1].focus() : document.activeElement.blur(); },
   luutu: () => { const x = tra1()[chonI], m = $('#ngh').value.trim(); if (!x || !m || coRoi(x)) return; them(x, m); luu(); q1 = ''; chonI = 0; nghiaSua = null; ve(); $('#o1').focus(); bao(`Đã lưu <b class="jp">${esc(x.w)}</b> vào ${BO[S.cd.bo]}`); },
+  chude: () => { qcd = $('#ocd').value.trim(); if (!qcd) return $('#ocd').focus(); const ten = qcd; chay('chude', async () => { KQ.chude.viet = 1; ve(); const b = await taoBai(ten); if (qcd === ten) qcd = ''; return boBai(b); }); },
   quet: () => { if (!ql.trim()) return $('#ol').focus(); chay('link', () => N.tuLink(ql)); },
   khoa: () => { const k = $('#khoa').value.trim(); if (k) { localStorage.setItem('hn-gemini', k); ve(); bao('Đã lưu khoá trên máy này'); } },
 };
@@ -524,7 +550,7 @@ Object.assign(A, {
   luuboi: () => { const g = BD, k = '#' + H.khoa(g.s); if (g.x) them(g.x); else { const x = (g.m.find((t) => /[一-龯]/.test(t.x.w)) || g.m[0])?.x; S.cau[k] = { c: g.ru, cv: N.NGHIA.c[g.s], w: x?.w || '', r: x?.r || '', a: x?.a ?? null, hv: x?.hv || '', m: x?.m || '', t: Date.now() }; if (xoaC(k)) batTat(S.xoa, 'c:' + k, false); } dongBoi(); getSelection()?.removeAllRanges(); luu(); ve(); bao(g.x ? `Đã lưu <b class="jp">${esc(g.x.w)}</b> vào ${BO[S.cd.bo]}` : 'Đã lưu câu'); },
 });
 
-document.addEventListener('click', (e) => { const b = e.target.closest('[data-a]'); if (!b || b.disabled || (b.matches(CHU) && chuBoi())) return; if (!['pplai', 'dangxuat'].includes(b.dataset.a)) xacNhan = ''; A[b.dataset.a](b.dataset.v ?? '', b); });
+document.addEventListener('click', (e) => { const b = e.target.closest('[data-a]'); if (!b || b.disabled || (b.matches(CHU) && chuBoi())) return; if (!['pplai', 'dangxuat', 'xoabai'].includes(b.dataset.a)) xacNhan = ''; A[b.dataset.a](b.dataset.v ?? '', b); });
 // Dán nhiều dòng vào ô Từng từ thì chuyển sang Nhiều từ
 document.addEventListener('paste', (e) => { const s = e.clipboardData?.getData('text') || ''; if (e.target.id === 'o1' && s.trim().includes('\n')) { e.preventDefault(); qn = s.trim(); loiDich = ''; location.hash = 'nhieu'; } });
 document.addEventListener('submit', (e) => { e.preventDefault(); F[e.target.dataset.f]?.(); });
@@ -537,6 +563,7 @@ document.addEventListener('input', (e) => {
   else if (t.id === 'od') qd = v;
   else if (t.id === 'oc') qc = v;
   else if (t.dataset.cn) { KC.ds[t.dataset.cn].cv = v; const n = KC.ds.filter((d) => d.cv.trim()).length, b = $('[data-a=luucau]'); b.textContent = `Lưu ${n} câu`; b.disabled = !n; }
+  else if (t.id === 'ocd') qcd = v;
   else if (t.id === 'ol') { ql = v; const n = N.nguonCua(v); $('#nl').innerHTML = n ? `<span class="nh ng-${n.k}">${n.ten}</span>` : ''; }
   else if (t.id === 'tim') { qTim = v; if (M !== 'tim') { if (v) location.hash = 'tim'; } else { const h = document.createElement('div'); h.innerHTML = MAN.tim(); $('.chinh').innerHTML = $('.chinh', h).innerHTML; } }
   else if (t.matches('input.o')) { KT.tl[KT.ds[t.dataset.i].k] = v; const b = $('.s b'); if (b) b.textContent = `${KT.ds.filter((x) => KT.ch[x.k] !== undefined || (KT.tl[x.k] || '').trim()).length} trên ${KT.ds.length}`; }
