@@ -68,6 +68,15 @@ export async function vietBai(ten) {
   try { return await guiJ('/chude', { ten }); }
   catch (e) { if (!/Không có đường này/.test(e.message)) throw e; const l = new Error('Máy chủ chưa mở phần viết bài. Bạn dán khoá Gemini miễn phí vào Cài đặt là viết được ngay.'); l.khoa = 1; throw l; }
 }
+// Chữ trong ảnh, mỗi từ hoặc câu một dòng. Có khoá Gemini thì Gemini đọc, hỏng thì đọc ngay trên máy
+export async function docAnh(f) {
+  if (khoaGem()) try {
+    const b = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result.split(',')[1]); r.onerror = no; r.readAsDataURL(f); });
+    const d = await gemini([{ inline_data: { mime_type: f.type, data: b } }, { text: 'Chép đúng chữ trong ảnh để người Việt học tiếng Nhật. Trả JSON {"dong":["..."]}. Từ vựng có giải nghĩa: một dòng "từ（cách đọc）: nghĩa". Câu tiếng Nhật: một dòng riêng, bản dịch tiếng Việt nếu ảnh có thì ở dòng ngay sau. Bỏ giờ, pin, nút bấm, tên ứng dụng, câu bị cắt cụt. Không tự thêm chữ không có trong ảnh.' }]);
+    if (d.dong?.length) return d.dong.join('\n');
+  } catch { /* đọc trên máy */ }
+  return (await import('./docanh.js')).docAnh(f);
+}
 // Soát cách đọc chữ Hán theo câu. Trả [{i, w, r}]
 export async function soatDoc(ru) { const d = khoaGem() ? await gemini([{ text: hoiDoc(ru) }]) : await guiJ('/docchu', { ru }); return (Array.isArray(d.sua) ? d.sua : []).map((x) => ({ i: +x.i, w: String(x.w || ''), r: hira(String(x.r || '')).trim() })); }
 

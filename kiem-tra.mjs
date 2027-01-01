@@ -113,3 +113,8 @@ test('bài theo chủ đề: lọc câu AI viết, sửa cách đọc, gộp s�
   eq(C.suaRu('[宝:たから][玉:たま]と[日本:にっぽん]', '宝玉', 'ほうぎょく'), '[宝玉:ほうぎょく]と[日本:にっぽん]'); eq(C.suaRu('[宝:たから]', '玉', 'x'), '[宝:たから]'); eq(C.suaRu('[宝石:ほうせき]', '宝', 'たから'), '[宝石:ほうせき]');
   eq(H.gopSo({ v: 1, bai: { a: { t: 1, cau: [] } } }, { v: 1, bai: { a: { t: 2 }, b: { t: 1 } } }).bai, { a: { t: 2 }, b: { t: 1 } });
 });
+test('đọc ảnh: ghép lượt tiếng Nhật với lượt tiếng Việt', async () => {
+  const { ghepDong } = await import('./docanh.js'), m = JSON.parse(fs.readFileSync(new URL('./kiem-tra/anh-mau.json', import.meta.url))), d = H.docDan(ghepDong(m.jp, m.vi));
+  eq(d.filter((x) => x.w).map((x) => x.w + '/' + x.r), ['正月/しょうがつ', 'おまけ/', 'みたいなもの/', '本番/ほんばん', '旧正月/きゅうしょうがつ', 'みたいなもの/']); eq(d.find((x) => x.w === '旧正月').m, 'Tết âm lịch');
+  eq(d.filter((x) => x.c).map((x) => x.cv), ['Tết dương lịch chỉ như phụ thôi, Tết chính thức là Tết âm lịch', 'Công việc gần như là sở thích', 'Luyện tập giống như bước chuẩn bị']); eq(ghepDong([], m.vi), '');
+});

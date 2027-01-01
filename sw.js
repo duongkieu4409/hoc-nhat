@@ -1,6 +1,6 @@
 // Mở được khi mất mạng: phần web lấy bản mới trước, từ điển và giọng đọc giữ lại sau lần dùng đầu
-const KHO = 'hoc-nhat-2', GIU = /\/(tach|am|anh)\//;
-self.addEventListener('install', (e) => { e.waitUntil(caches.open(KHO).then((c) => c.addAll(['./', 'app.js', 'hoc.js', 'nguon.js', 'canh.js', 'chu-de.js', 'web.css', 'du-lieu/tra.json', 'du-lieu/han.json', 'du-lieu/chu-de.json'])).then(() => self.skipWaiting())); });
+const KHO = 'hoc-nhat-2', GIU = /\/(tach|am|anh|docanh)\//;
+self.addEventListener('install', (e) => { e.waitUntil(caches.open(KHO).then((c) => c.addAll(['./', 'app.js', 'hoc.js', 'nguon.js', 'canh.js', 'chu-de.js', 'docanh.js', 'web.css', 'du-lieu/tra.json', 'du-lieu/han.json', 'du-lieu/chu-de.json'])).then(() => self.skipWaiting())); });
 self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((k) => Promise.all(k.filter((x) => x !== KHO).map((x) => caches.delete(x)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', (e) => {
   const u = new URL(e.request.url); if (e.request.method !== 'GET' || u.origin !== location.origin || !u.pathname.startsWith(new URL('./', location).pathname)) return;
