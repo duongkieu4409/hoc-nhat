@@ -298,11 +298,13 @@ const loiK = (g) => `<div class="loi">${esc(g.loi)}${g.khoa ? ' <a href="#caidat
 /* ---------- Chủ đề: bài giải thích dài, đủ cách đọc và nghĩa ---------- */
 let CDE = null; // {bo: từ máy cắt vụn thì bỏ, ds: [{ten, cau: [[câu có cách đọc, nghĩa]], tu: [[từ, đọc, nghĩa]], cum: [[cụm, đọc, nghĩa, câu số]]}]}
 fetch('du-lieu/chu-de.json').then((r) => r.json()).then((d) => { CDE = d; if (M === 'chude' && !KQ.chude) ve(); }).catch(() => { /* chưa có mạng thì chưa hiện chủ đề */ });
+// 書[か]く thành 書く・かく để ghi trong nghĩa
+const docV = (s) => (s.includes('[') ? `${moc(s)}・${s.replace(/\[[^:\]]+:([^\]]+)\]/g, '$1')}` : s);
 function apCD(g) {
-  const d = g.cd, m = new Map(d.tu.map((t) => [t[0], tuDan(...t)])), i0 = new Map(d.cau.map((c, i) => [moc(c[0]), i]));
+  const d = g.cd, ghi = (w, n) => (d.vv?.[w] ? `${n} (văn viết, khi nói: ${docV(d.vv[w])})` : n), m = new Map(d.tu.map(([w, r, n]) => [w, tuDan(w, r, ghi(w, n))])), i0 = new Map(d.cau.map((c, i) => [moc(c[0]), i]));
   g.ds.forEach((x) => { const c = d.cau[i0.get(x.c)]; if (c) { x.ru = c[0]; N.NGHIA.c[x.c] = c[1]; } x.m = x.m.filter((t) => !(d.bo || CDE.bo).includes(t.x.w)).map((t) => (m.has(t.x.w) ? { ...t, x: m.get(t.x.w) } : t)); });
   g.tu = H.gopTu(g.ds); const co = new Set(g.tu.map((y) => y.x.k));
-  g.tu.push(...d.cum.map(([w, r, n, i]) => ({ x: tuDan(w, r, n), k: [i] })).filter((y) => !co.has(y.x.k))); g.tu.sort((a, b) => a.k[0] - b.k[0]);
+  g.tu.push(...d.cum.map(([w, r, n, i]) => ({ x: tuDan(w, r, ghi(w, n)), k: [i] })).filter((y) => !co.has(y.x.k))); g.tu.sort((a, b) => a.k[0] - b.k[0]);
 }
 // Câu có cách đọc trên chữ Hán, từng từ bấm được
 function cauRu(d) {
@@ -316,7 +318,9 @@ function cauRu(d) {
   return h + (t ? '</span>' : '');
 }
 const chuaLuuCau = (g) => g.ds.filter((d) => { if (d.muc || g.boC?.has(d.c)) return false; const k = '#' + H.khoa(d.c); return !S.cau[k] || xoaC(k); });
-const manCD = (g) => { const n = chuaLuuCau(g).length; return `<div class="cdm"><div class="ngl"><div><small>Chủ đề</small><b>${esc(g.ten)}</b><span>${g.ds.length} câu, ${g.tu.length} từ</span></div><div class="cdv">${g.cd.k[0] === 'b' ? nut('xoabai', '', xacNhan === 'xoabai' ? 'Bấm lần nữa để xoá' : 'Xoá bài', 'cdx') : ''}${nut('dongchude', '', 'Về danh sách', 'nut p2')}</div></div><ol class="cdc">${g.ds.map((d, i) => `<li><div class="jp">${cauRu(d)}</div><p>${esc(N.NGHIA.c[d.c] || '')}</p>${nb('doccau', i, 'loa', 'Nghe câu ' + (i + 1), 0, 'loa')}</li>`).join('')}</ol><div class="luu"><small>Bấm vào từ để xem nghĩa và câu ví dụ</small>${nut('luucd', '', n ? `Lưu ${n} câu vào phần Câu` : 'Đã lưu cả bài', 'nut', n ? '' : 'disabled')}</div><h3 class="lt">Từ vựng trong bài</h3><div id="kd">${bang(g)}</div></div>`; };
+// Từ văn viết có trong một câu, kèm cách nói hằng ngày
+const vvCau = (g, d, i) => { const v = g.cd.vv || {}, a = [...new Set([...d.m.map((t) => t.x.w), ...g.cd.cum.filter((c) => c[3] === i).map((c) => c[0])])].filter((w) => v[w]), b = a.filter((w) => !a.some((y) => y !== w && y.includes(w.replace('〜', '')))); return b.length ? `<div class="vvi"><b>văn viết</b>${b.map((w) => `<span><i class="jp">${esc(w)}</i>, khi nói: <i class="jp">${ruby(v[w])}</i></span>`).join('')}</div>` : ''; };
+const manCD = (g) => { const n = chuaLuuCau(g).length; return `<div class="cdm"><div class="ngl"><div><small>Chủ đề</small><b>${esc(g.ten)}</b><span>${g.ds.length} câu, ${g.tu.length} từ</span></div><div class="cdv">${g.cd.k[0] === 'b' ? nut('xoabai', '', xacNhan === 'xoabai' ? 'Bấm lần nữa để xoá' : 'Xoá bài', 'cdx') : ''}${nut('dongchude', '', 'Về danh sách', 'nut p2')}</div></div><ol class="cdc">${g.ds.map((d, i) => `<li><div class="jp">${cauRu(d)}</div><p>${esc(N.NGHIA.c[d.c] || '')}</p>${nb('doccau', i, 'loa', 'Nghe câu ' + (i + 1), 0, 'loa')}${vvCau(g, d, i)}</li>`).join('')}</ol><div class="luu"><small>Bấm vào từ để xem nghĩa và câu ví dụ</small>${nut('luucd', '', n ? `Lưu ${n} câu vào phần Câu` : 'Đã lưu cả bài', 'nut', n ? '' : 'disabled')}</div><h3 class="lt">Từ vựng trong bài</h3><div id="kd">${bang(g)}</div></div>`; };
 // Mọi bài: bài tự gõ chủ đề (nằm trong sổ, mới nhất trước) rồi tới bài có sẵn
 const dsCD = () => [...Object.entries(S.bai).filter(([, x]) => x.cau).sort((a, b) => b[1].t - a[1].t).map(([k, x]) => ({ ...x, k, bo: [] })), ...(CDE?.ds || []).map((x, i) => ({ ...x, k: String(i) }))];
 const soTuCD = (d) => d.tu.length + d.cum.length, daLuuCD = (d) => d.cau.filter((c) => { const k = '#' + H.khoa(moc(c[0])); return S.cau[k] && !xoaC(k); }).length;
@@ -329,7 +333,7 @@ async function taoBai(ten) {
   sua.forEach((x) => { const i = +x.i - 1; if (ru[i]) ru[i] = C.suaRu(ru[i], x.w, x.r); }); ru = ru.map(C.boDau); buocCD(3);
   const cum = C.cumBai(b.tu, ds.map((d) => d.c)), co = new Set(cum.map((x) => x[0])), tu = H.gopTu(ds).filter((y) => !co.has(y.x.w));
   await N.dich(tu.filter((y) => !y.x.m).map((y) => ({ w: y.x.w, c: ds[y.k[0]].c, d: 1 })), ds.filter((d) => !v.has(d.c)).map((d) => d.c), () => {});
-  const x = { ten, mt: b.mt, cau: ds.map((d, i) => [ru[i], v.get(d.c) || N.NGHIA.c[d.c] || '']), tu: tu.map(({ x: t }) => [t.w, doc.get(t.w) || (t.m ? t.r : N.NGHIA.r[t.w] || t.r), t.m || N.NGHIA.t[t.w] || '']).filter((t) => t[1] && t[2]), cum, t: Date.now() };
+  const x = { ten, mt: b.mt, cau: ds.map((d, i) => [ru[i], v.get(d.c) || N.NGHIA.c[d.c] || '']), tu: tu.map(({ x: t }) => [t.w, doc.get(t.w) || (t.m ? t.r : N.NGHIA.r[t.w] || t.r), t.m || N.NGHIA.t[t.w] || '']).filter((t) => t[1] && t[2]), cum, vv: b.vv || {}, t: Date.now() };
   const k = 'b' + H.khoa(ten.toLowerCase()); S.bai[k] = x; luu(); return { ...x, k, bo: [] };
 }
 const boBai = (d) => ({ ten: d.ten, nguon: 'Chủ đề', cd: d, doan: d.cau.map((c) => ({ t: moc(c[0]) })) });
